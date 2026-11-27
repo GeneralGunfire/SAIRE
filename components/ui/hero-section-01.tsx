@@ -6,17 +6,19 @@ import Image from 'next/image'
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import { MenuIcon, XIcon } from 'lucide-react'
 
+import { Logo } from '@/components/brand/logo'
+
 type NavigationSection = {
   title: string
   href: string
 }
 
-// TODO: connect to real routes once the rest of the site exists
+// In-page anchors for now; swap for real routes once those pages exist
 const navigationData: NavigationSection[] = [
   { title: 'Home', href: '#' },
-  { title: 'Investigations', href: '#' },
-  { title: 'About SAIRE', href: '#' },
-  { title: 'Contact', href: '#' }
+  { title: 'Investigations', href: '#investigations' },
+  { title: 'About SAIRE', href: '#about' },
+  { title: 'Contact', href: '#engage' }
 ]
 
 const buttonClass =
@@ -25,23 +27,6 @@ const buttonClass =
 const outlineButtonClass =
   'border-border bg-card text-foreground hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-all active:translate-y-px'
 
-const Logo = () => (
-  <div className='flex items-center gap-3'>
-    <svg width='1em' height='1em' viewBox='0 0 328 329' fill='none' xmlns='http://www.w3.org/2000/svg' className='size-8.5' aria-hidden='true'>
-      <rect y='0.5' width='328' height='328' rx='164' className='fill-primary' />
-      <g className='stroke-primary-foreground' strokeWidth='20'>
-        <path d='M165.018 72.3008V132.771C165.018 152.653 148.9 168.771 129.018 168.771H70.2288' />
-        <path d='M166.627 265.241L166.627 204.771C166.627 184.889 182.744 168.771 202.627 168.771L261.416 168.771' />
-        <line x1='238.136' y1='98.8184' x2='196.76' y2='139.707' />
-        <line x1='135.688' y1='200.957' x2='94.3128' y2='241.845' />
-        <line x1='133.689' y1='137.524' x2='92.5566' y2='96.3914' />
-        <line x1='237.679' y1='241.803' x2='196.547' y2='200.671' />
-      </g>
-    </svg>
-    <span className='text-xl font-bold tracking-tight'>SAIRE</span>
-  </div>
-)
-
 const Header = ({ navigationData }: { navigationData: NavigationSection[] }) => {
   const [open, setOpen] = useState(false)
 
@@ -49,7 +34,7 @@ const Header = ({ navigationData }: { navigationData: NavigationSection[] }) => 
     <header className='bg-background sticky top-0 z-50 h-16 border-b'>
       <div className='mx-auto flex h-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8'>
         <a href='#' aria-label='SAIRE home'>
-          <Logo />
+          <Logo className='h-6' priority />
         </a>
 
         <nav className='flex max-md:hidden'>
@@ -64,12 +49,12 @@ const Header = ({ navigationData }: { navigationData: NavigationSection[] }) => 
           ))}
         </nav>
 
-        <a href='#' className={`${buttonClass} max-md:hidden`}>
+        <a href='/login' className={`${buttonClass} max-md:hidden`}>
           Login
         </a>
 
         <div className='relative flex gap-4 md:hidden'>
-          <a href='#' className={buttonClass}>
+          <a href='/login' className={buttonClass}>
             Login
           </a>
           <button
@@ -241,11 +226,10 @@ const HeroSection = () => {
           transition={{ duration: 0.7, delay: 0.3 }}
           className='flex flex-wrap items-center justify-center gap-3'
         >
-          {/* TODO: point at the investigations and about routes when they exist */}
-          <a href='#' className={buttonClass}>
+          <a href='#investigations' className={buttonClass}>
             Explore our investigations
           </a>
-          <a href='#' className={outlineButtonClass}>
+          <a href='#about' className={outlineButtonClass}>
             About SAIRE
           </a>
         </motion.div>
@@ -260,12 +244,13 @@ const HeroSection = () => {
   )
 }
 
-export default function HeroSection01() {
+export default function HeroSection01({ children }: { children?: React.ReactNode }) {
   return (
     <div className='bg-background text-foreground'>
       <Header navigationData={navigationData} />
       <main className='flex flex-col'>
         <HeroSection />
+        {children}
       </main>
     </div>
   )
