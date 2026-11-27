@@ -1,0 +1,1197 @@
+# BUILD SPECIFICATION — WORK SESSIONS / SCREEN COLLABORATION
+
+## ROLE
+
+Act as a senior full-stack engineer, product designer, UI/UX designer, and QA engineer. Implement a complete, functional collaborative Work Sessions feature within my existing platform.
+
+This is not a request for a concept, prototype, static mockup, or design-only implementation. Build the actual feature, including frontend, backend integration, realtime functionality, database persistence, storage, permissions, error handling, and testing wherever supported by the existing project architecture.
+
+Work carefully. Inspect the existing project before making changes. Understand its architecture and integrate this feature properly rather than creating an isolated demo that doesn't connect to the platform.
+
+---
+
+# 1. PRODUCT CONCEPT
+
+The feature is called **Work Sessions**.
+
+It is a collaborative workspace for two people working together on laptops while communicating separately through WhatsApp on their phones.
+
+WhatsApp is NOT part of this feature. Do not integrate WhatsApp calls, voice calls, audio, or camera functionality.
+
+The purpose of this feature is to allow two people to:
+
+- Start a collaborative work session.
+- Join a session with a partner.
+- Share their laptop screen in real time.
+- View each other's screens.
+- Draw, annotate, highlight and write over shared screen content.
+- Create shared notes during the session.
+- Save screenshots with annotations.
+- Optionally record the screen-only session, if recording can be implemented properly.
+- End the session.
+- Automatically preserve the notes, screenshots, session information and other saved work in a permanent session archive.
+- Revisit past sessions and continue working from saved information.
+
+This is essentially a combination of screen sharing, a temporary collaborative annotation layer, shared session notes, screenshot capture, and a session history system.
+
+The feature should feel like a polished productivity tool, not a video conferencing application.
+
+---
+
+# 2. IMPORTANT REQUIREMENTS
+
+## Absolutely NO voice or camera functionality
+
+This feature must NOT include:
+
+- Webcam.
+- Face video.
+- Camera preview.
+- Microphone.
+- Voice chat.
+- Audio calls.
+- Audio recording.
+- Video-call participant tiles.
+- A camera/microphone settings section.
+- Video conferencing controls.
+
+There should be no camera or microphone permissions requested.
+
+The only live media functionality is the screen-sharing stream.
+
+The interface should focus entirely on the shared screen, workspace tools, notes and session activity.
+
+## Screen sharing
+
+The user must be able to share:
+
+- An entire display, where supported by the browser.
+- A specific application window.
+- A browser tab.
+
+Use the native browser screen-sharing picker where supported.
+
+The user should be able to stop sharing using both the platform interface and the browser's native sharing controls.
+
+## Screen sharing privacy
+
+The person sharing must always know that their screen is being shared.
+
+Display a highly visible but unobtrusive sharing indicator.
+
+Do not secretly capture screens, record sessions, or capture anything without explicit user interaction.
+
+---
+
+# 3. PRODUCT STRUCTURE AND NAMING
+
+Use the following naming consistently:
+
+- **Work Sessions** — feature name.
+- **Session Workspace** — live active session.
+- **Session Archive** — saved completed sessions.
+- **Session Notes** — notes belonging to a session.
+- **Annotations** — drawings, highlights, shapes and text placed over shared content.
+- **Capture** — screenshot capture of shared screen content, including annotations.
+- **Recording** — optional screen-only recording, if implemented.
+
+Do not randomly invent alternate names for the feature.
+
+---
+
+# 4. DESIGN DIRECTION
+
+## Overall design
+
+Create an extremely clean, modern, professional, white/light-themed interface.
+
+The interface should resemble a high-quality productivity application rather than a generic AI-generated dashboard.
+
+Design references in terms of style:
+
+- Clean white background.
+- Very light grey secondary surfaces.
+- Subtle borders.
+- Soft shadows used sparingly.
+- Modern typography.
+- Professional spacing.
+- Rounded corners, but not excessive rounding.
+- Minimal visual clutter.
+- Strong information hierarchy.
+- Small, subtle animations where appropriate.
+- Carefully aligned components.
+- Consistent iconography.
+- High-quality desktop layout.
+
+Avoid:
+
+- Dark themes.
+- Excessive gradients.
+- Neon colours.
+- Overly rounded cartoonish UI.
+- Huge empty dashboard cards.
+- Excessive decorative icons.
+- Generic AI-dashboard aesthetics.
+- Unnecessary charts.
+- Unnecessary animations.
+- Fake functionality.
+- Buttons that do nothing.
+- Placeholder content that makes the feature appear functional when it is not.
+
+Use white as the dominant background. Use light grey for secondary surfaces and restrained blue or another existing platform accent colour for primary actions and active states.
+
+The feature should look like it belongs to the existing platform. Inspect the existing platform's branding, typography, navigation, spacing and components before designing. Reuse existing design tokens and components where appropriate.
+
+If the existing platform has an established design system, follow it rather than introducing a completely different one.
+
+## Desktop-first
+
+This feature is primarily intended for laptops and desktop computers.
+
+Prioritise:
+
+- Desktop screen sharing.
+- Large shared-screen viewing area.
+- Annotation toolbar.
+- Notes alongside the shared content.
+- Efficient keyboard and mouse interactions.
+
+Make the layout responsive for smaller screens, but do not compromise the desktop workspace to make it look like a mobile video-call app.
+
+---
+
+# 5. WORK SESSIONS LANDING PAGE
+
+Create a proper Work Sessions landing page within the platform.
+
+It should include:
+
+### Header
+
+- Page title: Work Sessions
+- Short description: Work together, share screens, annotate and save your progress.
+- Primary button: Start Session
+- Secondary action: Join Session
+
+### Current session
+
+If a session is active, clearly display it.
+
+Include:
+
+- Session title.
+- Partner.
+- Session duration.
+- Status.
+- Continue session button.
+
+### Recent sessions
+
+Display recent completed sessions in a clean list or compact cards.
+
+Each session should show:
+
+- Session title.
+- Date.
+- Duration.
+- Participants.
+- Number of notes.
+- Number of screenshots.
+- Recording indicator if applicable.
+- Status.
+
+Clicking a session should open its archive.
+
+### Empty state
+
+If there are no sessions, provide a useful empty state explaining the feature and displaying Start Session and Join Session actions.
+
+Do not fill the page with unnecessary dashboard widgets.
+
+---
+
+# 6. START AND JOIN SESSION FLOW
+
+## Start Session
+
+When a user clicks Start Session:
+
+Open a clean modal or dedicated setup page.
+
+Fields:
+
+- Session name.
+- Optional description.
+- Partner invitation / joining method.
+- Session permissions.
+
+Generate a unique session ID and a shareable joining link or invite code.
+
+The session should support a two-person collaboration workflow.
+
+The person creating the session should be able to copy an invite link/code and send it to their partner.
+
+Include:
+
+- Copy invitation link.
+- Copy session code.
+- Join/connection status.
+- Waiting for partner state.
+- Cancel session.
+
+Do not require unnecessary setup before starting.
+
+## Join Session
+
+The partner should be able to join through:
+
+- An invitation link, or
+- A session code.
+
+Provide a clean join screen.
+
+After joining, both users should enter the same Session Workspace.
+
+Handle:
+
+- Invalid codes.
+- Expired sessions.
+- Sessions that have already ended.
+- Connection problems.
+- Already occupied sessions if only two participants are supported.
+- Reconnection if a participant temporarily loses connection.
+
+The system should clearly indicate who is connected.
+
+---
+
+# 7. SESSION WORKSPACE — MAIN INTERFACE
+
+This is the most important part of the feature.
+
+The active Session Workspace should be carefully designed and should feel like a professional collaboration application.
+
+## Layout
+
+Create a desktop-first workspace with:
+
+### Top bar
+
+Include:
+
+- Session title.
+- Session status indicator.
+- Session duration timer.
+- Participant names and connection status.
+- Screen-sharing status.
+- Annotation mode status.
+- Notes shortcut.
+- Capture button.
+- Optional recording control.
+- End Session button.
+
+Keep the top bar compact.
+
+The screen-sharing indicator must be visible whenever the user is sharing their screen.
+
+Example:
+
+"YOU ARE SHARING YOUR SCREEN"
+
+Use a restrained visual indicator such as a small red dot or coloured status badge.
+
+Do not make the interface look like a video call.
+
+### Main content
+
+The central area should be dedicated to the shared screen.
+
+When a partner is sharing their screen, display their screen as the main visual element.
+
+When the user is sharing their screen, they should be able to view their shared screen preview within the workspace as well.
+
+The screen content should:
+
+- Use as much available space as reasonably possible.
+- Maintain its aspect ratio.
+- Avoid unnecessary cropping.
+- Be easy to zoom or fit.
+- Have a clear fullscreen option where supported.
+
+### Side panel
+
+Provide a collapsible side panel containing:
+
+- Session Notes.
+- Session activity.
+- Saved captures.
+
+The user should be able to collapse the side panel to maximise the shared screen.
+
+Provide a clear way to switch between these sections.
+
+Do not overcrowd the workspace.
+
+---
+
+# 8. SCREEN SHARING FUNCTIONALITY
+
+Implement actual browser screen sharing.
+
+Use the appropriate browser Screen Capture API and realtime communication technology compatible with the project.
+
+The user should be able to:
+
+1. Click Share Screen.
+2. Receive the native browser screen/window/tab selection prompt.
+3. Select what they want to share.
+4. Begin sharing.
+5. Have the other participant see the screen in real time.
+6. Stop sharing whenever they want.
+
+Provide clear states:
+
+- Not sharing.
+- Selecting screen.
+- Starting share.
+- Sharing.
+- Connection error.
+- Reconnecting.
+- Share stopped.
+
+If the user stops sharing through the browser's native controls, the application must detect the stopped stream and update the interface accordingly.
+
+When the user is sharing, display:
+
+- A visible sharing indicator.
+- The type of content being shared if available.
+- A Stop Sharing button.
+
+Screen sharing must not require a camera or microphone.
+
+Use appropriate screen-stream quality settings and handle network conditions gracefully.
+
+If the project has no realtime infrastructure, determine the best implementation approach compatible with the existing backend. Do not simply simulate screen sharing and label it live.
+
+If real screen sharing cannot be completed because a backend/signalling service or credentials are missing, build the frontend and integration foundation properly, clearly document the missing infrastructure, and provide a testable local/demo mode that is explicitly labelled DEMO rather than pretending it is a real remote session.
+
+---
+
+# 9. ANNOTATION / WHITEBOARD / SCRIBBLE MODE
+
+This is one of the most important features.
+
+Implement a temporary annotation system over the shared screen.
+
+The annotation layer must NOT modify the actual Word document, browser page, PDF, spreadsheet, desktop application, or file being shared.
+
+Annotations exist only as a temporary collaborative layer inside the Session Workspace.
+
+## Activation
+
+Provide a prominent but compact toolbar button:
+
+**Annotate**
+
+When clicked:
+
+- Annotation mode activates.
+- The shared-screen area becomes the drawing surface.
+- A transparent drawing canvas overlays the shared-screen preview.
+- The original shared content remains visible.
+- A subtle visual indicator shows that annotation mode is active.
+- The annotation toolbar becomes visible.
+
+The effect should resemble drawing directly over the screen, while the actual content underneath remains unchanged.
+
+IMPORTANT TECHNICAL LIMITATION:
+
+A browser-based website generally cannot place a drawing layer directly over the presenter's actual native desktop applications outside the browser.
+
+Therefore, implement annotations over the shared screen as displayed inside the Session Workspace. The presenter and viewer should see the annotated shared-screen preview inside the platform.
+
+Do not falsely claim that the annotations are being drawn directly into Windows, Word, Excel, or another native application.
+
+## Annotation toolbar
+
+Create a floating toolbar with the following tools:
+
+1. Cursor / selection.
+2. Pen.
+3. Highlighter.
+4. Arrow.
+5. Circle.
+6. Rectangle.
+7. Text box.
+8. Eraser.
+9. Undo.
+10. Redo.
+11. Clear all annotations.
+12. Screenshot capture.
+13. Exit annotation mode.
+
+Keep the toolbar visually minimal and professional.
+
+Use recognisable icons with tooltips.
+
+Show the selected tool clearly.
+
+Allow the user to select annotation colour.
+
+Allow the user to adjust pen/highlighter thickness.
+
+Use a small restrained colour palette. Do not turn the toolbar into a complicated drawing application.
+
+## Pen
+
+Support smooth freehand drawing.
+
+Use pointer events and handle mouse input properly.
+
+Drawing should feel responsive.
+
+## Highlighter
+
+Support transparent highlighting.
+
+The underlying screen content must remain visible.
+
+## Arrows and shapes
+
+Allow the user to draw:
+
+- Arrows.
+- Circles.
+- Rectangles.
+
+Shapes should be easy to position and resize where appropriate.
+
+## Text boxes
+
+Allow the user to:
+
+- Click to insert a text box.
+- Enter text.
+- Position text over shared content.
+- Edit text.
+- Move the text box.
+- Delete it.
+
+## Eraser
+
+Allow users to remove annotations.
+
+Implement undo/redo.
+
+## Clear
+
+Provide a clear-all action, but ask for confirmation before permanently clearing all current annotations.
+
+## Real-time synchronisation
+
+Annotations should be synchronised between participants in real time.
+
+When one participant draws, the other participant should see it promptly.
+
+Synchronise annotation events rather than transmitting the entire canvas repeatedly where practical.
+
+Handle:
+
+- New strokes.
+- Stroke completion.
+- Text boxes.
+- Shapes.
+- Erasing.
+- Undo.
+- Clear canvas.
+- Tool state if necessary.
+
+Ensure annotations align correctly with the screen when the shared-screen view is resized.
+
+Coordinate calculations must account for the displayed screen dimensions, scaling, letterboxing and aspect ratio.
+
+Annotations must not drift or appear in incorrect positions when the shared screen is resized.
+
+---
+
+# 10. SCREENSHOT / CAPTURE FUNCTIONALITY
+
+Implement a proper Capture feature.
+
+The capture should represent the current shared-screen view.
+
+When the user clicks Capture:
+
+- Capture the shared-screen image.
+- Include visible annotations.
+- Include text boxes.
+- Include arrows and shapes.
+- Exclude the application's UI, toolbar, notes panel and surrounding interface unless explicitly offering a separate full-workspace capture option.
+
+The default capture should be a clean image of:
+
+**Shared Screen + Annotation Layer**
+
+Provide a preview before saving.
+
+Allow the user to:
+
+- Save to the current session.
+- Rename the capture.
+- Copy the image to clipboard where browser support permits.
+- Download the image.
+- Cancel.
+
+The captured image should be saved as a session attachment and accessible from the Session Archive.
+
+Captures should be high quality and should preserve the shared screen's original aspect ratio as much as possible.
+
+Do not create fake screenshot functionality.
+
+If clipboard copying is unsupported, show an understandable message and provide download as a fallback.
+
+---
+
+# 11. SESSION NOTES
+
+Implement a fully functional shared Session Notes system.
+
+Notes must belong to their specific session.
+
+Both participants should be able to edit the notes collaboratively.
+
+## Editor
+
+Create a clean editor supporting:
+
+- Plain text.
+- Headings.
+- Bold.
+- Italics.
+- Bulleted lists.
+- Numbered lists.
+- Checklists.
+- Links.
+- Copy and paste.
+
+Do not make the editor excessively complicated.
+
+## Autosave
+
+Notes should automatically save.
+
+Show save status:
+
+- Saving...
+- Saved.
+- Offline.
+- Failed to save.
+
+Do not require the user to press Save after every edit.
+
+Use appropriate persistence so the notes survive:
+
+- Refreshing the browser.
+- Leaving the workspace.
+- Ending the session.
+- Returning to the session archive.
+
+## Quick notes
+
+Allow quick note creation without leaving the shared-screen workspace.
+
+## Timestamped notes
+
+Allow a participant to optionally associate a note with the current session time.
+
+For example:
+
+14:32 — Discussed the database structure.
+
+Clicking a timestamp should ideally take the user to the relevant point in a recording if recording is available.
+
+## Action items
+
+Support checklists and tasks.
+
+Allow tasks to be checked off.
+
+Preserve completed and incomplete tasks in the archive.
+
+---
+
+# 12. SESSION RECORDING — OPTIONAL
+
+If the project can implement this properly, add optional screen-only recording.
+
+Recording must NOT include:
+
+- Microphone audio.
+- Webcam.
+- Participant voices.
+- Camera feeds.
+
+Recording should only capture the shared screen.
+
+Recording must be explicitly started by a participant and clearly indicated to all participants.
+
+Provide:
+
+- Start Recording.
+- Recording status.
+- Elapsed recording time.
+- Pause if technically supported.
+- Stop Recording.
+- Save recording.
+- Recording playback in the archive.
+
+Recording should not start automatically when the session begins.
+
+Do not implement fake recording controls.
+
+If recording cannot be implemented reliably with the current infrastructure, implement the recording UI only if it is clearly labelled as unavailable/not yet connected, and document what is required to finish it.
+
+If recordings are uploaded, use appropriate storage and access permissions.
+
+---
+
+# 13. END SESSION FLOW
+
+When a user clicks End Session:
+
+Provide a confirmation dialog.
+
+Explain that the session will end and its saved work will remain accessible.
+
+If recording is active, stop and save it before ending the session.
+
+Preserve:
+
+- Session name.
+- Session description.
+- Participants.
+- Start time.
+- End time.
+- Duration.
+- Notes.
+- Action items.
+- Screenshots.
+- Annotations included in captures.
+- Recording if one was created.
+- Session activity where implemented.
+
+Do not destroy the session data when ending the session.
+
+The session should transition from:
+
+LIVE → COMPLETED
+
+If a participant disconnects unexpectedly, do not immediately destroy the session or lose notes.
+
+Implement graceful disconnection and reconnection behaviour.
+
+---
+
+# 14. SESSION ARCHIVE
+
+Create a proper Session Archive.
+
+Each completed session should have a dedicated archive page.
+
+## Archive overview
+
+Display:
+
+- Session title.
+- Session date.
+- Participants.
+- Start and end times.
+- Duration.
+- Session summary if one exists.
+- Notes.
+- Action items.
+- Captures.
+- Recording if available.
+
+## Session timeline
+
+Where possible, show a timeline of important events:
+
+- Session started.
+- Participant joined.
+- Screen sharing started.
+- Screen sharing stopped.
+- Note created.
+- Capture saved.
+- Recording started.
+- Recording stopped.
+- Session ended.
+
+## Notes
+
+Display the notes in a readable format.
+
+Allow editing after the session where permissions allow.
+
+## Screenshots
+
+Display saved screenshots in a gallery.
+
+Allow:
+
+- Viewing.
+- Downloading.
+- Copying where supported.
+- Renaming.
+- Deleting with confirmation.
+
+## Recordings
+
+If recording exists:
+
+- Show recording duration.
+- Provide playback.
+- Provide download where permissions allow.
+
+## Search and filtering
+
+If practical, allow the user to search past sessions by:
+
+- Session name.
+- Notes.
+- Date.
+- Participants.
+
+Keep the archive clean and useful.
+
+---
+
+# 15. DATA MODEL AND BACKEND
+
+Inspect the current project's database and backend architecture.
+
+Reuse the existing database, authentication and storage system wherever appropriate.
+
+Do not create duplicate authentication systems.
+
+Do not introduce unnecessary new dependencies.
+
+Design appropriate persistent entities for the feature, such as:
+
+- Work sessions.
+- Session participants.
+- Session notes.
+- Session tasks.
+- Session captures.
+- Session recordings.
+- Session events.
+- Annotation events where persistence is necessary.
+
+Suggested session fields:
+
+- ID.
+- Owner/creator ID.
+- Session title.
+- Description.
+- Status.
+- Session code.
+- Created time.
+- Started time.
+- Ended time.
+- Participants.
+- Permissions.
+- Notes.
+- Recording metadata.
+- Capture metadata.
+
+Implement appropriate:
+
+- Authentication.
+- Authorisation.
+- Session membership checks.
+- Storage permissions.
+- Realtime permissions.
+- Input validation.
+- Error handling.
+- Data persistence.
+- Database migrations where applicable.
+
+Users must only be able to access sessions they are authorised to access.
+
+Session codes and invitation links must not expose private session data to unauthorised people.
+
+---
+
+# 16. REALTIME COLLABORATION
+
+Implement realtime functionality where supported by the existing project.
+
+Realtime features should include:
+
+- Participant connection status.
+- Participant joining and leaving.
+- Screen-sharing state.
+- Annotation synchronisation.
+- Shared note updates.
+- Session activity.
+- Reconnection.
+
+Use a suitable realtime architecture.
+
+Do not unnecessarily poll the backend at extremely short intervals.
+
+Handle network disconnections and reconnections gracefully.
+
+Do not overwrite another participant's recent edits with stale data.
+
+If collaborative notes require conflict handling, use an appropriate approach for the existing stack.
+
+---
+
+# 17. PERMISSIONS AND SAFETY
+
+Implement clear permission rules.
+
+Users must:
+
+- Only access authorised sessions.
+- Only view screen streams after joining the session.
+- Be able to stop their own screen share.
+- Know when their screen is being shared.
+- Know when recording is active.
+- Explicitly consent to recording.
+- Have the ability to end the session.
+
+Do not secretly record.
+
+Do not request camera or microphone permissions.
+
+Do not capture audio.
+
+Make sure session archives and recordings are private to authorised participants.
+
+---
+
+# 18. UI DETAILS AND STATES
+
+Every major component must have properly designed states.
+
+Examples:
+
+### Session states
+
+- Creating session.
+- Waiting for participant.
+- Participant connected.
+- Live session.
+- Reconnecting.
+- Completed.
+- Error.
+
+### Screen-sharing states
+
+- Not sharing.
+- Requesting permission.
+- Sharing.
+- Stopped.
+- Error.
+
+### Notes states
+
+- Loading.
+- Empty.
+- Editing.
+- Saving.
+- Saved.
+- Offline.
+- Save error.
+
+### Capture states
+
+- Capturing.
+- Preview.
+- Saving.
+- Saved.
+- Error.
+
+### Archive states
+
+- Loading.
+- Empty.
+- Loaded.
+- Error.
+
+Provide meaningful loading indicators, empty states, error messages and success feedback.
+
+All buttons must perform actual actions.
+
+Do not leave decorative controls that appear functional but do nothing.
+
+Use keyboard shortcuts where genuinely useful, such as:
+
+- Escape to exit annotation mode.
+- Undo shortcut.
+- Capture shortcut if appropriate.
+
+Avoid keyboard shortcuts that interfere with normal typing in notes or text fields.
+
+---
+
+# 19. TECHNICAL IMPLEMENTATION RULES
+
+Before implementing:
+
+1. Inspect the complete existing project structure.
+2. Identify the framework and language.
+3. Identify the existing backend.
+4. Identify the authentication system.
+5. Identify the database.
+6. Identify existing realtime capabilities.
+7. Identify existing storage.
+8. Identify existing UI/design components.
+9. Identify the existing routing structure.
+10. Identify existing dependencies.
+
+Then create an implementation plan.
+
+Implement the feature using the project's existing stack.
+
+Do not unnecessarily rewrite unrelated parts of the application.
+
+Do not delete existing features.
+
+Do not break existing routes.
+
+Do not replace existing authentication.
+
+Do not create a second backend unless there is a genuine architectural reason.
+
+Use modular, maintainable code.
+
+Keep screen sharing, annotations, notes, session management, recording and archive components appropriately separated.
+
+Use types and validation where the project supports them.
+
+Avoid giant single-file implementations.
+
+Avoid unnecessary libraries.
+
+If a new dependency is required, ensure it is justified, compatible, and properly installed.
+
+---
+
+# 20. TESTING AND SELF-VERIFICATION
+
+Do not finish immediately after generating the interface.
+
+Test the actual implementation.
+
+Run the project's available:
+
+- Build.
+- Type checking.
+- Linting.
+- Unit tests.
+- Integration tests.
+
+Fix errors rather than merely reporting them.
+
+If browser testing is available, test the feature in an actual browser.
+
+## Test checklist
+
+### A. Landing page
+
+- Work Sessions page loads.
+- Start Session button works.
+- Join Session button works.
+- Empty state works.
+- Recent sessions load.
+- Completed session can be opened.
+
+### B. Session creation
+
+- User can create a session.
+- Session receives a unique ID/code.
+- Invitation link can be copied.
+- Partner can join.
+- Invalid codes are handled.
+- Duplicate joining is handled.
+- Session permissions work.
+
+### C. Screen sharing
+
+- Browser permission picker opens.
+- Screen can be shared.
+- Screen stream displays correctly.
+- Screen aspect ratio is preserved.
+- Stop Sharing works.
+- Browser-native stopping of screen share is detected.
+- Errors are handled.
+- No camera permission is requested.
+- No microphone permission is requested.
+- No audio stream is captured.
+
+### D. Realtime
+
+Where two-browser testing is available:
+
+- Two users can join the same session.
+- Participants see each other's connection state.
+- Screen sharing is visible to the other participant.
+- Connection changes update the UI.
+- Reconnection works where possible.
+
+### E. Annotation
+
+- Annotation mode activates.
+- Pen works.
+- Highlighter works.
+- Arrow works.
+- Circle works.
+- Rectangle works.
+- Text boxes work.
+- Eraser works.
+- Undo works.
+- Redo works.
+- Clear works with confirmation.
+- Annotation position stays aligned when screen view changes size.
+- Annotations do not modify the underlying shared document.
+- Realtime annotation sync works between participants where infrastructure supports it.
+
+### F. Capture
+
+- Capture button works.
+- Screenshot includes shared screen content.
+- Screenshot includes annotations.
+- Screenshot does not accidentally include the platform's surrounding UI.
+- Preview works.
+- Saving works.
+- Download works.
+- Clipboard works where supported.
+- Saved capture appears in session archive.
+
+### G. Notes
+
+- Notes can be created.
+- Notes can be edited.
+- Autosave works.
+- Save status is displayed.
+- Refresh does not lose saved notes.
+- Session end does not lose notes.
+- Shared editing works where realtime infrastructure supports it.
+- Checklist tasks work.
+- Timestamped notes work.
+
+### H. End session
+
+- Confirmation appears.
+- Session ends correctly.
+- Recording is properly stopped if active.
+- Notes remain saved.
+- Captures remain saved.
+- Session status changes to completed.
+- Session appears in archive.
+
+### I. Archive
+
+- Completed session can be opened.
+- Notes display correctly.
+- Screenshots display correctly.
+- Captures can be downloaded.
+- Recording playback works if implemented.
+- Session metadata is correct.
+
+### J. Privacy
+
+- No camera access.
+- No microphone access.
+- No voice functionality.
+- No automatic recording.
+- Recording indicator appears when recording is active.
+- Unauthorised session access is blocked.
+
+---
+
+# 21. DEMO MODE
+
+If the real backend/realtime infrastructure is unavailable in the current environment, provide a clearly labelled Demo Mode so the interface and interactions can be tested.
+
+Demo Mode should:
+
+- Be visually labelled DEMO.
+- Use realistic sample data.
+- Allow navigation through the feature.
+- Allow annotation tools to be tested on a sample screen.
+- Allow notes to be created.
+- Allow screenshots of the sample content.
+- Allow archive interactions.
+
+However:
+
+DEMO MODE must never falsely claim that a remote participant is connected, that a real screen is being transmitted, or that a real recording is being stored.
+
+Separate demo functionality from real functionality.
+
+Make the code architecture ready for real integration.
+
+---
+
+# 22. FINAL QUALITY REQUIREMENTS
+
+The completed feature should feel like a genuine, production-quality productivity application.
+
+Prioritise:
+
+1. Correct functionality.
+2. Clean and professional design.
+3. Ease of use.
+4. Reliability.
+5. Persistence.
+6. Realtime collaboration.
+7. Privacy.
+8. Responsive layout.
+9. Maintainable architecture.
+
+The feature should be intuitive enough that someone can start a session, invite a partner, share a screen, annotate it, write notes, capture screenshots and end the session without needing instructions.
+
+Do not stop at a frontend mockup.
+
+Do not omit difficult features silently.
+
+Do not claim a feature works if it has only been visually implemented.
+
+If anything cannot be fully implemented because of missing credentials, infrastructure, browser limitations or unsupported APIs, clearly identify:
+
+- What was implemented.
+- What actually works.
+- What is simulated.
+- What is missing.
+- Exactly what infrastructure or configuration is needed to finish it.
+
+---
+
+# 23. FINAL EXECUTION INSTRUCTIONS
+
+Start by examining the existing project.
+
+Then implement the entire Work Sessions feature in the appropriate parts of the application.
+
+Do not ask me to approve every individual step. Make sensible engineering decisions based on the existing codebase and the specification.
+
+After implementation:
+
+1. Run the build.
+2. Run type checking.
+3. Run linting.
+4. Run available tests.
+5. Fix all errors you can.
+6. Test the actual interface.
+7. Test the major workflows.
+8. Verify screen-sharing functionality where browser testing permits.
+9. Verify that there is absolutely no camera or microphone functionality.
+10. Verify that notes and screenshots persist.
+11. Verify that ending a session does not delete its saved work.
+12. Provide a concise final report showing what was implemented, what was tested, what works, and any remaining limitations.
+
+Build this as a complete feature integrated into my existing platform, not a separate demo application.

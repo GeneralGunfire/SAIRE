@@ -1,0 +1,6 @@
+{
+  "name": "Work Sessions",
+  "description": "Collaborative screen sharing, live annotations, shared session notes, screenshot captures, and session archive for two-person desktop work sessions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
