@@ -158,15 +158,3 @@ export function insertReference(editor: Editor, r: Ref) {
   editor.chain().focus().insertContent([{ type: 'reference', attrs: { kind: r.kind, id: r.id, label: r.label } }, { type: 'text', text: ' ' }]).run()
 }
 
-/** Adds a paragraph at the end, marked as coming from Claude, for the researcher to edit or delete. */
-export function appendFromClaude(editor: Editor, text: string) {
-  const paras = text.split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
-  editor
-    .chain()
-    .focus('end')
-    .insertContent([
-      { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'From Claude (not yet reviewed)' }] },
-      ...paras.map(p => ({ type: 'paragraph', content: [{ type: 'text', text: p }] })),
-    ])
-    .run()
-}

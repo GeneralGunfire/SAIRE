@@ -20,3 +20,7 @@ Further scripts, run the same way against the same mock:
 - `team.cjs`: Team & Collaboration (accounts, roles, viewer read-only, activity, alerts, tasks, forced password change)
 - `settings.cjs`: Settings (profile, appearance, start page, alerts, password, export, workspace switches, status)
 - `story.cjs`: Story pages in Article Studio (page editor, elements, pictures, page numbers, themes, present, export, review lock)
+- `reader.cjs`: the public reader site (home, articles, reading settings, saving and lists, subjects, investigations, portrait-locked stories, search, withdrawn pieces, feedback, closed registration, account page, mobile). It answers the `reader_*` database functions itself, so it needs no sign-in.
+- `sweep.cjs`: layout sweep. Opens every public and team page at phone, tablet and desktop widths and fails if anything overflows sideways or a script error is raised. No screenshots.
+
+The Claude/AI features were removed from the workspace, so steps in the older scripts that exercised them have been removed too.

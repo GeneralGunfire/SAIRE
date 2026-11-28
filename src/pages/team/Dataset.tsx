@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Archive, Download } from 'lucide-react'
 
 import { AnalysisBuilder } from '@/components/data/analysis-builder'
-import { DataAssistant } from '@/components/data/data-assistant'
 import { DataTable } from '@/components/data/data-table'
 import { NotesAbout } from '@/components/notes/notes-about'
 import { StepsPanel } from '@/components/data/steps-panel'
@@ -20,7 +19,7 @@ import { listQuestions } from '@/lib/research/work'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
 import { cn } from '@/lib/utils'
-import { profileTable, type AnalysisSpec, type Step } from '../../../supabase/functions/_shared/data-engine'
+import { profileTable, type Step } from '../../../supabase/functions/_shared/data-engine'
 
 import { typeLabel } from './DataStatistics'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -30,12 +29,11 @@ const TABS = [
   { id: 'structure', label: 'Structure' },
   { id: 'prepare', label: 'Prepare' },
   { id: 'analyse', label: 'Analyse' },
-  { id: 'claude', label: 'Ask Claude' },
   { id: 'about', label: 'About' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-/** One dataset: look at it, understand its columns, clean it, analyse it, ask Claude about it, and see where it is used. */
+/** One dataset: look at it, understand its columns, clean it, analyse it, and see where it is used. */
 export default function Dataset() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -90,7 +88,6 @@ export default function Dataset() {
         : tab === 'structure' ? <StructureTab dataset={dataset} work={work.data} loading={work.loading && !work.data} onSaved={patch} />
         : tab === 'prepare' ? <PrepareTab dataset={dataset} work={work.data} loading={work.loading && !work.data} onSaved={patch} onDerived={nid => navigate(`/team/data/${nid}`)} />
         : tab === 'analyse' ? <AnalyseTab dataset={dataset} work={work.data} loading={work.loading && !work.data} />
-        : tab === 'claude' ? <ClaudeTab dataset={dataset} work={work.data} />
         : <AboutTab dataset={dataset} onSaved={patch} onDeleted={() => navigate('/team/data')} />}
       </div>
     </div>
@@ -138,7 +135,7 @@ function StructureTab({ dataset, work, loading, onSaved }: { dataset: DatasetRow
   }
   return (
     <div className='space-y-3'>
-      <p className='text-muted-foreground max-w-2xl text-sm'>What each column holds, worked out from the real values. Add a short description of what a column means: the meaning is not in the numbers, and Claude is told it can only guess at it.</p>
+      <p className='text-muted-foreground max-w-2xl text-sm'>What each column holds, worked out from the real values. Add a short description of what a column means: the meaning is not in the numbers.</p>
       {act.error && <Notice>{act.error}</Notice>}
       <div className='overflow-x-auto rounded-xl border bg-white'>
         <table className='w-full min-w-[820px] text-sm'>
@@ -194,7 +191,7 @@ function PrepareTab({ dataset, work, loading, onSaved, onDerived }: { dataset: D
   }
   return (
     <div className='max-w-4xl space-y-6'>
-      <p className='text-muted-foreground max-w-2xl text-sm'>Clean or reshape the data without losing the original. Each change is listed in plain words, and removing it puts things back. Analyses and Claude use the version with these changes.</p>
+      <p className='text-muted-foreground max-w-2xl text-sm'>Clean or reshape the data without losing the original. Each change is listed in plain words, and removing it puts things back. Analyses use the version with these changes.</p>
       {act.error && <Notice>{act.error}</Notice>}
       <StepsPanel table={work.table} steps={dataset.steps} results={work.results} failedAt={work.failedAt} onChange={change} busy={act.pending} />
       <section className='border-t pt-5'>
@@ -244,24 +241,6 @@ function AnalyseTab({ dataset, work, loading }: { dataset: DatasetRow; work: Wor
       )}
     </div>
   )
-}
-
-/* ------------------------------------------------------------------ claude ------------------------------------------------------------------ */
-
-function ClaudeTab({ dataset, work }: { dataset: DatasetRow; work: Work }) {
-  const navigate = useNavigate()
-  const save = useSaveAnalysis(dataset, work)
-  const [spec, setSpec] = useState<AnalysisSpec | null>(null)
-  if (spec && work) {
-    return (
-      <div className='space-y-4'>
-        <button type='button' className={btnSm} onClick={() => setSpec(null)}>← Back to Claude</button>
-        <p className='text-muted-foreground text-sm'>This is the calculation Claude ran, opened so you can check it, change it and decide whether to keep it.</p>
-        <AnalysisBuilder key={JSON.stringify(spec)} table={work.table} initial={{ mode: 'table', spec }} onSave={async out => { navigate(`/team/data/analyses/${await save(out)}`) }} />
-      </div>
-    )
-  }
-  return <div className='max-w-4xl'><DataAssistant datasetId={dataset.id} columns={work?.table.columns ?? dataset.columns} ready={!!work} onOpenCalculation={setSpec} /></div>
 }
 
 /* ------------------------------------------------------------------ about ------------------------------------------------------------------ */

@@ -18,8 +18,8 @@ export const accounts: Record<AccountType, AccountConfig> = {
   reader: {
     label: 'Reader account',
     title: 'Welcome back',
-    description: 'Enter your credentials to read our latest articles and research.',
-    destination: '/reader',
+    description: 'Sign in to keep your saved reading and settings on every device.',
+    destination: '/read',
     switchTo: { prompt: 'Part of the SAIRE team?', label: 'Team login', href: '/team/login' },
     createAccountHref: '/register'
   },

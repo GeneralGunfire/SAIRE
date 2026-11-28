@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, KeyRound, Plus, UserCheck, UserX } from 'lucide-react'
 
-import { btn, btnGhost, btnSm, Chip, EmptyState, ErrorState, Field, input, Notice, Select, useAction, useConfirm } from '@/components/research/ui'
+import { btn, btnGhost, btnSm, Chip, EmptyState, ErrorState, Field, input, Notice, Select, useAction, useConfirm, useTeam } from '@/components/research/ui'
 import { Avatar } from '@/components/ui/avatar'
 import { Dialog } from '@/components/ui/dialog'
 import { Loading } from '@/components/ui/loading'
@@ -58,6 +58,7 @@ export default function People() {
 type Creds = { username: string; password: string; name: string; reset: boolean }
 
 function PeopleTab({ isAdmin, meId }: { isAdmin: boolean; meId: string }) {
+  const { avatar } = useTeam()
   const confirm = useConfirm()
   const toast = useToast()
   const act = useAction()
@@ -83,7 +84,7 @@ function PeopleTab({ isAdmin, meId }: { isAdmin: boolean; meId: string }) {
           {list.map(m => (
             <li key={m.id} className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4', !m.active && 'opacity-60')}>
               <div className='flex min-w-0 items-center gap-3'>
-                <Avatar name={m.display_name || m.username || '?'} id={m.id} size={40} />
+                <Avatar name={m.display_name || m.username || '?'} id={m.id} size={40} src={avatar(m.id)} />
                 <div className='min-w-0'>
                   <p className='truncate font-medium'>{m.display_name || m.username}{m.id === meId && <span className='text-muted-foreground font-normal'> (you)</span>}</p>
                   <p className='text-muted-foreground text-xs'>{m.username ? `@${m.username}` : ''}{m.created_at ? ` · joined ${fmtDate(m.created_at)}` : ''}</p>

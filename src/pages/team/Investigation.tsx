@@ -40,7 +40,7 @@ export default function InvestigationLayout() {
     if (!next || next === s) return
     if ((next === 'archived' || next === 'completed') && !(await confirm({
       title: next === 'archived' ? 'Archive this investigation?' : 'Mark this investigation completed?',
-      body: next === 'archived' ? 'It moves to the Archived list. All its research, notes and Claude history are kept, and you can reopen it at any time.' : 'Completed means the work is finished. It does not mean every claim has been verified. It stays fully accessible.',
+      body: next === 'archived' ? 'It moves to the Archived list. All its research, notes are kept, and you can reopen it at any time.' : 'Completed means the work is finished. It does not mean every claim has been verified. It stays fully accessible.',
       confirmLabel: next === 'archived' ? 'Archive' : 'Mark completed',
     }))) return
     await status.run(async () => {

@@ -110,7 +110,7 @@ export default function Studio() {
                     </div>
                     {a.subtitle && <p className='text-muted-foreground mt-0.5 text-sm'>{a.subtitle}</p>}
                     <div className='mt-1.5 flex flex-wrap items-center justify-between gap-2'>
-                      <span className='text-muted-foreground text-xs'>{name(a.created_by)} · {wordCount(a.body).toLocaleString('en-ZA')} words · {fmtDate(a.updated_at)}{invName(a.investigation_id) ? ` · ${invName(a.investigation_id)}` : ''}</span>
+                      <span className='text-muted-foreground text-xs'>Written by {a.created_by === me.id ? `${name(a.created_by)} (you)` : name(a.created_by)} · {wordCount(a.body).toLocaleString('en-ZA')} words · {fmtDate(a.updated_at)}{invName(a.investigation_id) ? ` · ${invName(a.investigation_id)}` : ''}</span>
                       <TagList tags={a.tags ?? []} />
                     </div>
                   </li>

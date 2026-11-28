@@ -8,11 +8,13 @@ import { isValidUsername, normaliseUsername, usernameToEmail } from './username'
 export type TeamRoleName = 'admin' | 'editor' | 'researcher' | 'viewer'
 export type TeamProfile = { id: string; username: string | null; display_name: string | null; role: TeamRoleName; must_change_password: boolean }
 
-type AuthState = { status: 'loading' } | { status: 'out' } | { status: 'team'; me: TeamProfile }
+export type ReaderProfile = { id: string; display_name: string | null; email: string | null }
+
+type AuthState = { status: 'loading' } | { status: 'out' } | { status: 'team'; me: TeamProfile } | { status: 'reader'; me: ReaderProfile }
 
 const Ctx = createContext<{ state: AuthState; refresh: () => Promise<void> } | null>(null)
 
-/** Reads the session, then confirms the account really is a TEAM account (a Margin or reader account is not). */
+/** Reads the session and works out what kind of SAIRE account it is. An account with no SAIRE profile (such as a Margin one) is treated as signed out. */
 async function load(): Promise<AuthState> {
   const { data } = await supabase.auth.getSession()
   const user = data.session?.user
@@ -23,6 +25,7 @@ async function load(): Promise<AuthState> {
   type Row = { id: string; account_type: string; username: string | null; display_name: string | null; team_role?: TeamRoleName; active?: boolean; must_change_password?: boolean }
   let profile = full.data as Row | null
   if (full.error) profile = (await supabase.from('profiles').select('id, account_type, username, display_name').eq('id', user.id).maybeSingle()).data as Row | null
+  if (profile && profile.account_type === 'reader') return { status: 'reader', me: { id: profile.id, display_name: profile.display_name, email: user.email ?? null } }
   if (!profile || profile.account_type !== 'team' || profile.active === false) return { status: 'out' }
   return { status: 'team', me: { id: profile.id, username: profile.username, display_name: profile.display_name, role: profile.team_role ?? 'researcher', must_change_password: profile.must_change_password === true } }
 }
@@ -70,7 +73,7 @@ export function RequireTeam({ children }: { children: React.ReactNode }) {
   const { state } = useAuth()
   const loc = useLocation()
   if (state.status === 'loading') return <div className='bg-background min-h-dvh' role='status' aria-label='Loading' />
-  if (state.status === 'out') return <Navigate to='/team/login' replace state={{ from: loc.pathname + loc.search }} />
+  if (state.status === 'out' || state.status === 'reader') return <Navigate to='/team/login' replace state={{ from: loc.pathname + loc.search }} />
   return <>{children}</>
 }
 
@@ -100,4 +103,72 @@ export async function teamSignIn(rawUsername: string, password: string, keep: bo
 export async function teamSignOut() {
   sessionStorage.removeItem('saire-start-done') // so the chosen start page applies at the next sign-in
   await supabase.auth.signOut()
+}
+
+/* ---------------------------------- readers ---------------------------------- */
+
+const READER_ERROR = 'Incorrect email or password.'
+
+/** Reader sign-in with an email address. A team account is not a reader account, so it is turned away here. */
+export async function readerSignIn(email: string, password: string, keep: boolean, accountsOpen: boolean): Promise<{ error: string } | undefined> {
+  setKeepSignedIn(keep)
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+  if (error || !data.user) return { error: error?.message?.toLowerCase().includes('email not confirmed') ? 'Confirm your email address first: use the link we sent you.' : READER_ERROR }
+  let { data: profile } = await supabase.from('profiles').select('account_type').eq('id', data.user.id).maybeSingle()
+  if (!profile && accountsOpen) {
+    // first sign-in after confirming the email address: make the reader profile now that there is a session
+    let name: string | null = null
+    try { name = localStorage.getItem('saire-pending-name') } catch { /* blocked */ }
+    await supabase.rpc('register_reader', { p_display_name: name })
+    try { localStorage.removeItem('saire-pending-name') } catch { /* blocked */ }
+    profile = (await supabase.from('profiles').select('account_type').eq('id', data.user.id).maybeSingle()).data
+  }
+  if (!profile || profile.account_type !== 'reader') {
+    await supabase.auth.signOut()
+    return { error: profile ? 'That is a team account. Use the team login.' : 'There is no SAIRE reader account for that email address.' }
+  }
+  return undefined
+}
+
+/** Creates a reader account. Only called when an administrator has opened registration. */
+export async function readerSignUp(email: string, password: string, displayName: string): Promise<{ error: string } | { confirm: boolean }> {
+  try { localStorage.setItem('saire-pending-name', displayName.trim().slice(0, 120)) } catch { /* blocked */ }
+  const { data, error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password })
+  if (error) {
+    const m = error.message.toLowerCase()
+    if (m.includes('already')) return { error: 'There is already an account with that email address. Try signing in, or reset your password.' }
+    if (m.includes('password')) return { error: 'Choose a stronger password (at least 8 characters).' }
+    if (m.includes('rate') || error.status === 429) return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+    return { error: 'The account could not be created. The shared sign-in service declined it, so sign-up is not available right now.' }
+  }
+  if (data.session) {
+    await supabase.rpc('register_reader', { p_display_name: displayName.trim() || null })
+    try { localStorage.removeItem('saire-pending-name') } catch { /* blocked */ }
+    return { confirm: false }
+  }
+  return { confirm: true } // an email is on its way; the profile is made at the first sign-in
+}
+
+export async function readerSignOut(everywhere = false) {
+  await supabase.auth.signOut({ scope: everywhere ? 'global' : 'local' })
+}
+
+/** Sends a password-reset email. It uses the project's own email service; if that is not set up the request fails honestly. */
+export async function readerForgot(email: string): Promise<{ error: string } | undefined> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${window.location.origin}/reset-password` })
+  if (error) return { error: error.status === 429 ? 'Too many requests. Please wait a few minutes.' : 'The reset email could not be sent. Email delivery may not be set up yet.' }
+  return undefined
+}
+
+export async function setPassword(password: string): Promise<{ error: string } | undefined> {
+  const { error } = await supabase.auth.updateUser({ password })
+  return error ? { error: error.message.toLowerCase().includes('password') ? 'Choose a stronger password (at least 8 characters).' : 'The password could not be changed. Sign in again and retry.' } : undefined
+}
+
+/** The signed-in reader or team member, or null. For the reader pages, which work for everyone. */
+export function useViewer(): { id: string; name: string | null; kind: 'reader' | 'team' } | null {
+  const { state } = useAuth()
+  if (state.status === 'reader') return { id: state.me.id, name: state.me.display_name, kind: 'reader' }
+  if (state.status === 'team') return { id: state.me.id, name: state.me.display_name ?? state.me.username, kind: 'team' }
+  return null
 }

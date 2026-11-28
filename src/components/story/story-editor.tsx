@@ -4,7 +4,7 @@ import { Copy, Grid3x3, ImagePlus, Layers, Minus, MousePointer2, Palette, Plus, 
 
 import { DesignDialog, ImagePicker, LayoutPicker, Present } from '@/components/story/dialogs'
 import { Inspector, type InspectorActions } from '@/components/story/inspector'
-import { PageView, STORY_CSS, type EditHooks } from '@/components/story/page-view'
+import { PageView, type EditHooks } from '@/components/story/page-view'
 import { Select, useConfirm } from '@/components/research/ui'
 import { Popover } from '@/components/ui/popover'
 import type { Analysis } from '@/lib/data/api'
@@ -265,7 +265,6 @@ export function StoryEditor({ articleId, pages, design, onChange, readOnly, anal
 
   return (
     <div className='flex flex-col gap-3'>
-      <style>{STORY_CSS}</style>
       <div className='flex flex-wrap items-center gap-2' role='toolbar' aria-label='Story tools'>
         {tb('Undo', <Undo2 className='size-4' />, undo, { disabled: readOnly || past.current.length === 0 })}
         {tb('Redo', <Redo2 className='size-4' />, redo, { disabled: readOnly || future.current.length === 0 })}

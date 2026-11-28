@@ -6,6 +6,7 @@ import { ChevronRight, LogOut, MenuIcon, Plus, Search, XIcon } from 'lucide-reac
 import { Logo } from '@/components/brand/logo'
 import { NotificationBell } from '@/components/team/notification-bell'
 import { Avatar } from '@/components/ui/avatar'
+import { useMyAvatar } from '@/lib/avatars'
 import { teamSignOut, useMe } from '@/lib/auth/auth'
 import { navCounts, type NavCounts } from '@/lib/team/counts'
 import { teamNav } from '@/lib/team/nav'
@@ -54,7 +55,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                       active ? 'bg-primary text-primary-foreground font-medium shadow-[0_6px_14px_-6px_rgba(31,30,28,0.5)]' : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                     )}
                   >
-                    <item.icon className={cn('size-4 shrink-0', active ? 'text-blue-200' : 'text-muted-foreground/80 group-hover:text-foreground')} aria-hidden='true' />
+                    <item.icon className={cn('size-4 shrink-0', active ? 'text-white' : 'text-muted-foreground/80 group-hover:text-foreground')} aria-hidden='true' />
                     <span className='flex-1'>{item.label}</span>
                     {n > 0 && (
                       <span className='grid min-w-5 place-items-center rounded-full bg-blue-600 px-1.5 text-[10.5px] leading-5 font-semibold text-white' title={`${n} ${why}`}>
@@ -88,9 +89,10 @@ function QuickCard({ onNavigate }: { onNavigate?: () => void }) {
 function Account({ name }: { name: string }) {
   const navigate = useNavigate()
   const me = useMe()
+  const mine = useMyAvatar(me.id)
   return (
     <div className='flex items-center gap-3 border-t pt-4'>
-      <Avatar name={name} id={me.id} size={36} />
+      <Avatar name={name} id={me.id} size={36} src={mine} />
       <div className='min-w-0 flex-1'>
         <p className='truncate text-sm font-medium'>{name}</p>
         <p className='text-muted-foreground truncate text-xs'>{roleLabel(me.role)}</p>

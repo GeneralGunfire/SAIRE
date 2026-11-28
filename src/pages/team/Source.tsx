@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { FolderPlus, Sparkles } from 'lucide-react'
+import { FolderPlus } from 'lucide-react'
 
-import { Assistant } from '@/components/research/assistant'
 import { FilePreview } from '@/components/research/file-preview'
 import { OpenOriginal, sourceMeta, VerificationChip } from '@/components/research/source-bits'
-import { AiBadge, btn, btnDanger, btnGhost, btnSm, Chip, EmptyState, ErrorState, Field, input, Notice, Select, TagInput, TagList, textarea, useAction, useConfirm, useTeam } from '@/components/research/ui'
+import { btn, btnDanger, btnGhost, btnSm, Chip, EmptyState, ErrorState, Field, input, Notice, Select, TagInput, TagList, textarea, useAction, useConfirm, useTeam } from '@/components/research/ui'
 import { Dialog } from '@/components/ui/dialog'
 import { Loading } from '@/components/ui/loading'
 import { useMe } from '@/lib/auth/auth'
-import { suggestMeta, suggestRelations, type SuggestedMeta } from '@/lib/research/ai'
 import { isSetupError } from '@/lib/research/db'
-import { linkSources, addRelation, deleteSource, getSource, getSourcesByIds, listRelations, listSources, listTags, setRelationStatus, setSourceText, sourceUsage, updateSource, deleteRelation } from '@/lib/research/sources'
+import { linkSources, addRelation, deleteSource, getSource, getSourcesByIds, listRelations, listSources, listTags, setSourceText, sourceUsage, updateSource, deleteRelation } from '@/lib/research/sources'
 import { listInvestigations } from '@/lib/research/investigations'
-import { cleanTags, fmtDate, fmtDateTime, findingKindLabel, RELATIONS, relationLabel, SOURCE_TYPES, sourceTypeLabel, VERIFICATION, type Relation, type Source, type SourceType, type Verification } from '@/lib/research/types'
+import { fmtDate, fmtDateTime, findingKindLabel, RELATIONS, relationLabel, SOURCE_TYPES, sourceTypeLabel, VERIFICATION, type Relation, type Source, type SourceType, type Verification } from '@/lib/research/types'
 import { listActivity } from '@/lib/research/work'
 import { relativeTime } from '@/lib/team/dashboard'
 import { SetupNotice } from '@/components/team/ui'
@@ -47,7 +45,6 @@ export default function SourcePage() {
   const { name } = useTeam()
   const [editing, setEditing] = useState(false)
   const [picking, setPicking] = useState(false)
-  const [asking, setAsking] = useState(false)
   const act = useAction()
 
   const src = useAsync(() => (valid ? getSource(id) : Promise.resolve(null)), [id, valid])
@@ -177,18 +174,6 @@ export default function SourcePage() {
 
           <Related id={id} rels={rels.data ?? []} related={related.data ?? []} onChanged={rels.reload} loading={rels.loading && !rels.data} />
 
-          <Block title='Claude' id='claude'>
-            <div className='space-y-4'>
-              <AiMeta s={s} onSaved={refresh} />
-              <div>
-                <button type='button' className={btnGhost} onClick={() => setAsking(true)}>
-                  <Sparkles className='size-4' aria-hidden='true' /> Ask Claude about this source
-                </button>
-                {s.extraction_status !== 'ok' && <p className='text-muted-foreground mt-1.5 text-xs'>This source has no readable text, so Claude can only work from its listed details.</p>}
-              </div>
-            </div>
-          </Block>
-
           <Block title='Activity' id='activity'>
             {activity.data && activity.data.length > 0 ? (
               <ol className='divide-y'>
@@ -231,9 +216,6 @@ export default function SourcePage() {
 
       <EditDialog s={s} open={editing} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />
       <InvestigationPicker open={picking} onClose={() => setPicking(false)} sourceId={id} already={used.map(i => i.id)} onAdded={refresh} />
-      <Dialog open={asking} onClose={() => setAsking(false)} title={`Ask Claude about “${s.title.slice(0, 60)}”`} size='xl'>
-        <Assistant sourceId={id} sources={[s]} fixedSelection initialSourceIds={[id]} heading='Claude, with this source' prompts={['Summarise the key findings of this document.', 'Extract every date mentioned, with what happened on each.', 'What claims does this source make, and what evidence does it give for each?', 'What are this source’s limitations or possible biases, from what is shown?', 'What research questions could this source help answer?']} />
-      </Dialog>
     </div>
   )
 }
@@ -294,22 +276,22 @@ function ExtractedText({ s, onSaved }: { s: Source; onSaved: () => void }) {
           <div className='flex flex-wrap items-center gap-3'>
             <input aria-label='Find in the text' className={input + ' max-w-xs'} value={q} onChange={e => setQ(e.target.value)} placeholder='Find in the text' />
             {q.trim().length > 1 && <span className='text-muted-foreground text-xs'>{hits} match{hits === 1 ? '' : 'es'}</span>}
-            <span className='text-muted-foreground text-xs'>{full.length.toLocaleString('en-ZA')} characters. This is what Claude reads.</span>
+            <span className='text-muted-foreground text-xs'>{full.length.toLocaleString('en-ZA')} characters. This is the text that is searched.</span>
           </div>
           {s.extraction_note && <p className='text-muted-foreground mt-2 text-xs'>{s.extraction_note}</p>}
           <details className='mt-3'>
             <summary className='cursor-pointer text-sm font-medium'>Show the text</summary>
-            <pre className='mt-2 max-h-96 overflow-auto rounded-lg border bg-white p-4 text-xs leading-relaxed whitespace-pre-wrap'>{highlight(shown, q)}{full.length > shown.length ? '\n\n… (the rest is not shown here; Claude can read all of it)' : ''}</pre>
+            <pre className='mt-2 max-h-96 overflow-auto rounded-lg border bg-white p-4 text-xs leading-relaxed whitespace-pre-wrap'>{highlight(shown, q)}{full.length > shown.length ? '\n\n… (the rest is not shown here; it is all searchable)' : ''}</pre>
           </details>
         </>
       ) : (
         <Notice tone='info'>
           {s.extraction_status === 'failed' ? 'The text could not be read from this source. ' : s.extraction_status === 'unsupported' ? 'The text of this kind of file cannot be read here. ' : 'This source has no readable text. '}
-          {s.extraction_note} Search and Claude can only use its listed details. If you have the text, paste it in.
+          {s.extraction_note} Search can only use its listed details. If you have the text, paste it in.
         </Notice>
       )}
       <Dialog open={manual} onClose={() => setManual(false)} title='The text of this source' size='lg' notice={act.error} footer={<><button type='button' className={btnGhost} onClick={() => setManual(false)}>Cancel</button><button type='button' className={btn} disabled={act.pending || !text.trim()} onClick={async () => { const ok = await act.run(async () => (await setSourceText(s.id, text.trim(), 'ok', 'Entered by hand by a researcher.'), true)); if (ok) { setManual(false); onSaved() } }}>{act.pending ? 'Saving…' : 'Save the text'}</button></>}>
-        <p className='text-muted-foreground mb-3 text-sm'>Paste the source’s text exactly as it appears. Claude will treat it as the content of this source, so only paste what the source actually says.</p>
+        <p className='text-muted-foreground mb-3 text-sm'>Paste the source’s text exactly as it appears. It will be treated as the content of this source, so only paste what the source actually says.</p>
         <textarea aria-label='Source text' data-autofocus className={textarea} rows={14} value={text} onChange={e => setText(e.target.value)} />
       </Dialog>
     </Block>
@@ -323,52 +305,6 @@ function highlight(text: string, q: string): ReactNode {
   return parts.map((p, i) => (i % 2 ? <mark key={i} className='bg-blue-200'>{p}</mark> : p))
 }
 
-/* ---------- Claude-suggested tags and summary, reviewed before anything is saved ---------- */
-
-function AiMeta({ s, onSaved }: { s: Source; onSaved: () => void }) {
-  const [meta, setMeta] = useState<SuggestedMeta | null>(null)
-  const [tags, setTags] = useState<string[]>([])
-  const [summary, setSummary] = useState('')
-  const ask = useAction()
-  const save = useAction()
-
-  return (
-    <div>
-      {s.ai_summary && (
-        <div className='mb-3 rounded-xl border bg-white p-3'>
-          <div className='mb-1 flex items-center gap-2'><p className='text-muted-foreground text-[11px] font-medium tracking-[0.12em] uppercase'>Summary</p><AiBadge reviewed /></div>
-          <p className='text-sm leading-relaxed whitespace-pre-line'>{s.ai_summary}</p>
-        </div>
-      )}
-      {!meta ? (
-        <button type='button' className={btnSm} disabled={ask.pending} onClick={async () => { const m = await ask.run(() => suggestMeta(s.id)); if (m) { setMeta(m); setTags(m.tags); setSummary(m.summary) } }}>
-          {ask.pending ? 'Asking Claude…' : s.ai_summary ? 'Suggest tags and a new summary' : 'Suggest tags and a summary'}
-        </button>
-      ) : (
-        <div className='space-y-3 rounded-xl border border-blue-600/30 bg-blue-600/5 p-3'>
-          <p className='text-xs font-medium'>Suggested by Claude. Edit anything, then save only what you agree with. Nothing has changed yet.</p>
-          <Field label='Summary' htmlFor='ai-sum'><textarea id='ai-sum' className={textarea} rows={5} value={summary} onChange={e => setSummary(e.target.value)} /></Field>
-          <Field label='Tags to add'><TagInput value={tags} onChange={setTags} /></Field>
-          <div className='flex flex-wrap gap-2'>
-            <button type='button' className={btn} disabled={save.pending} onClick={async () => {
-              const ok = await save.run(async () => {
-                await updateSource(s.id, { ...(summary.trim() ? { ai_summary: summary } : {}), tags: cleanTags([...s.tags, ...tags]) }, 'Accepted a Claude-suggested summary and tags')
-                return true
-              })
-              if (ok) { setMeta(null); onSaved() }
-            }}>
-              {save.pending ? 'Saving…' : 'Save my edits'}
-            </button>
-            <button type='button' className={btnGhost} onClick={() => setMeta(null)}>Discard</button>
-          </div>
-          {save.error && <Notice>{save.error}</Notice>}
-        </div>
-      )}
-      {ask.error && <div className='mt-2'><Notice>{ask.error}</Notice></div>}
-    </div>
-  )
-}
-
 /* ---------- related sources ---------- */
 
 function Related({ id, rels, related, onChanged, loading }: { id: string; rels: Relation[]; related: { id: string; title: string; source_type: string; publisher: string | null }[]; onChanged: () => void; loading: boolean }) {
@@ -377,7 +313,6 @@ function Related({ id, rels, related, onChanged, loading }: { id: string; rels: 
   const [relation, setRelation] = useState('similar_topic')
   const [target, setTarget] = useState('')
   const [options, setOptions] = useState<{ value: string; label: string }[]>([])
-  const find = useAction()
   const save = useAction()
   const title = (rid: string) => related.find(r => r.id === rid)?.title ?? 'A source'
   const other = (r: Relation) => (r.source_id === id ? r.related_id : r.source_id)
@@ -409,35 +344,6 @@ function Related({ id, rels, related, onChanged, loading }: { id: string; rels: 
               ))}
             </ul>
           )}
-          {suggested.length > 0 && (
-            <div className='mt-4 rounded-xl border border-blue-600/30 bg-blue-600/5 p-3'>
-              <p className='text-xs font-medium'>Suggested by Claude. Not confirmed: check before accepting.</p>
-              <ul className='mt-2 space-y-2'>
-                {suggested.map(r => (
-                  <li key={r.id} className='text-sm'>
-                    <Link to={`/team/repository/${other(r)}`} className='font-medium hover:underline'>{title(other(r))}</Link>
-                    <span className='text-muted-foreground block text-xs'>{relationLabel(r.relation)}{r.note ? `: ${r.note}` : ''}</span>
-                    <span className='mt-1 flex gap-2'>
-                      <button type='button' className={btnSm} onClick={() => void setRelationStatus(r.id, 'confirmed').then(onChanged, () => null)}>Accept</button>
-                      <button type='button' className={btnSm} onClick={() => void setRelationStatus(r.id, 'dismissed').then(onChanged, () => null)}>Dismiss</button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className='mt-4'>
-            <button type='button' className={btnSm} disabled={find.pending} onClick={async () => {
-              const r = await find.run(() => suggestRelations(id))
-              if (!r) return
-              for (const i of r.items) await addRelation(me.id, { source_id: id, related_id: i.related_id, relation: i.relation, note: i.note, origin: 'ai_suggested' }).catch(() => null)
-              onChanged()
-              if (r.items.length === 0) find.clear()
-            }}>
-              <Sparkles className='size-3.5' aria-hidden='true' /> {find.pending ? 'Looking…' : 'Find related sources with Claude'}
-            </button>
-            {find.error && <div className='mt-2'><Notice>{find.error}</Notice></div>}
-          </div>
         </>
       )}
       <Dialog open={adding} onClose={() => setAdding(false)} title='Link a related source' size='sm' notice={save.error} footer={<><button type='button' className={btnGhost} onClick={() => setAdding(false)}>Cancel</button><button type='button' className={btn} disabled={!target || save.pending} onClick={async () => { const ok = await save.run(async () => (await addRelation(me.id, { source_id: id, related_id: target, relation }), true)); if (ok) { setAdding(false); setTarget(''); onChanged() } }}>Link</button></>}>

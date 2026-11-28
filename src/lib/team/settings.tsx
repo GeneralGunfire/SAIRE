@@ -8,10 +8,10 @@ import { supabase } from '@/lib/supabase'
 export type StartPage = 'dashboard' | 'investigations' | 'notes' | 'studio' | 'data'
 export type TextSize = 'normal' | 'large' | 'larger'
 export type UserSettings = { start_page: StartPage; text_size: TextSize; reduce_motion: boolean; muted_kinds: string[] }
-export type WorkspaceSettings = { ai_enabled: boolean; strict_publish: boolean }
+export type WorkspaceSettings = { strict_publish: boolean }
 
 export const DEFAULTS: UserSettings = { start_page: 'dashboard', text_size: 'normal', reduce_motion: false, muted_kinds: [] }
-export const WORKSPACE_DEFAULTS: WorkspaceSettings = { ai_enabled: true, strict_publish: false }
+export const WORKSPACE_DEFAULTS: WorkspaceSettings = { strict_publish: false }
 
 export const START_PAGES: { value: StartPage; label: string; path: string }[] = [
   { value: 'dashboard', label: 'Dashboard', path: '/team' },
@@ -59,7 +59,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       if (!live) return
       if (u.error) setSaved(false)
       else if (u.data) { const next = { ...DEFAULTS, ...u.data } as UserSettings; setSettings(next); localStorage.setItem(cacheKey(me.id), JSON.stringify(next)) }
-      const w = await supabase.from('workspace_settings').select('ai_enabled, strict_publish').maybeSingle()
+      const w = await supabase.from('workspace_settings').select('strict_publish').maybeSingle()
       if (live && w.data) setWorkspace({ ...WORKSPACE_DEFAULTS, ...w.data })
     })()
     return () => { live = false }
@@ -78,7 +78,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const updateWorkspace = useCallback(async (patch: Partial<WorkspaceSettings>) => {
     const before = workspace
     setWorkspace({ ...workspace, ...patch }) // shown at once; put back if the database refuses
-    const r = await supabase.from('workspace_settings').update({ ...patch, updated_by: me.id }).eq('id', true).select('ai_enabled, strict_publish')
+    const r = await supabase.from('workspace_settings').update({ ...patch, updated_by: me.id }).eq('id', true).select('strict_publish')
     if (r.error || !r.data?.length) { setWorkspace(before); return r.error?.code === '42501' ? 'Only an administrator can change workspace settings.' : 'The setting could not be saved. The database may not be set up for settings yet.' }
     setWorkspace({ ...WORKSPACE_DEFAULTS, ...r.data[0] })
     return null

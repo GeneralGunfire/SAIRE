@@ -4,13 +4,12 @@ import type { Editor } from '@tiptap/core'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Archive, Pin, Plus, X } from 'lucide-react'
 
-import { NoteAssistant } from '@/components/notes/note-assistant'
 import { ReferencePicker } from '@/components/notes/reference-picker'
-import { appendFromClaude, insertReference, RichEditor } from '@/components/notes/rich-editor'
+import { insertReference, RichEditor } from '@/components/notes/rich-editor'
 import { btn, btnGhost, btnSm, Chip, ErrorState, Field, Notice, Select, TagInput, useConfirm, useTeam } from '@/components/research/ui'
 import { Loading } from '@/components/ui/loading'
+import { markOpened } from '@/lib/data/api'
 import { useMe } from '@/lib/auth/auth'
-import { getAnalysis, getDataset, markOpened } from '@/lib/data/api'
 import { addLink, createNote, deleteNote, getNote, linksOf, noteTags, NoteConflict, patchNote, removeLink, resolveLinks, saveNote, syncRefs } from '@/lib/notes/api'
 import { docToText, emptyDoc, REF_KINDS, refKindLabel, textToDoc, wordCount, type DocNode, type Ref, type RefKind } from '@/lib/notes/doc'
 import { listInvestigations } from '@/lib/research/investigations'
@@ -19,7 +18,6 @@ import { notify } from '@/lib/team/notifications'
 import { fmtDateTime, NOTE_KINDS, type Note, type NoteKind } from '@/lib/research/types'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
-import { resultToText } from '../../../supabase/functions/_shared/data-engine'
 import { DatePicker } from '@/components/ui/date-picker'
 
 type Draft = { title: string; kind: NoteKind; tags: string[]; investigation_id: string | null; content: DocNode }
@@ -30,7 +28,7 @@ const refPath = (r: Ref, investigationId: string | null) =>
   : r.kind === 'question' ? (investigationId ? `/team/investigations/${investigationId}/questions` : '/team/investigations')
   : (REF_KINDS.find(k => k.kind === r.kind)?.path(r.id) ?? '/team')
 
-/** One note: write it, link it to what it is about, and (if you want) ask Claude about it. Saves as you go. */
+/** One note: write it and link it to what it is about. Saves as you go. */
 export default function NoteEditor() {
   const { id: param = 'new' } = useParams()
   const [params] = useSearchParams()
@@ -47,7 +45,7 @@ export default function NoteEditor() {
   const [state, setState] = useState<SaveState>('idle')
   const [err, setErr] = useState<string | null>(null)
   const [picking, setPicking] = useState<null | 'insert' | 'link'>(null)
-  const [tab, setTab] = useState<'details' | 'links' | 'claude'>('details')
+  const [tab, setTab] = useState<'details' | 'links'>('details')
   const editor = useRef<Editor | null>(null)
   const [editorKey, setEditorKey] = useState(0)
   const [text, setText] = useState('')
@@ -148,23 +146,6 @@ export default function NoteEditor() {
     if (fresh) { known.current = fresh.updated_at; setRow(fresh) }
   }
 
-  /* ---------- context for Claude ---------- */
-  const context = useAsync(async () => {
-    const ls = links.data ?? []
-    const parts: string[] = []
-    for (const l of ls.filter(x => x.target_kind === 'analysis').slice(0, 6)) {
-      const a = await getAnalysis(l.target_id)
-      if (!a) continue
-      parts.push(`ANALYSIS “${a.title}”${a.interpretation ? `\nResearcher's reading: ${a.interpretation}` : ''}${a.snapshot ? `\n${resultToText({ columns: a.snapshot.columns, rows: a.snapshot.rows as never, notes: [], warnings: [] }, 25)}` : ''}`)
-    }
-    for (const l of ls.filter(x => x.target_kind === 'dataset').slice(0, 6)) {
-      const d = await getDataset(l.target_id)
-      if (d) parts.push(`DATASET “${d.title}”: ${(d.row_count ?? 0).toLocaleString('en-ZA')} rows. Columns: ${d.columns.map(c => `${c.name} (${c.type})`).join(', ')}.${d.source_name ? ` Source: ${d.source_name}.` : ''}${d.description ? ` ${d.description}` : ''}`)
-    }
-    return parts.join('\n\n')
-  }, [links.data])
-  const sourceIds = (links.data ?? []).filter(l => l.target_kind === 'source').map(l => l.target_id)
-
   /* ---------- render ---------- */
   if (param !== 'new' && note.loading && !draft) return <div data-wide><Loading rows={5} /></div>
   if (note.error) return <div data-wide><ErrorState message='This note could not be loaded.' onRetry={note.reload} /></div>
@@ -218,9 +199,9 @@ export default function NoteEditor() {
 
         <aside aria-label='About this note' className='space-y-4'>
           <div className='flex gap-1 border-b' role='tablist'>
-            {(['details', 'links', 'claude'] as const).map(t => (
+            {(['details', 'links'] as const).map(t => (
               <button key={t} type='button' role='tab' aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-3 py-1.5 text-sm font-medium ${tab === t ? 'border-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'}`}>
-                {t === 'details' ? 'Details' : t === 'links' ? `Links${(links.data ?? []).length ? ` (${links.data!.length})` : ''}` : 'Claude'}
+                {t === 'details' ? 'Details' : t === 'links' ? `Links${(links.data ?? []).length ? ` (${links.data!.length})` : ''}` : ''}
               </button>
             ))}
           </div>
@@ -278,9 +259,6 @@ export default function NoteEditor() {
             </div>
           )}
 
-          {tab === 'claude' && (
-            <NoteAssistant noteText={text} investigationId={draft.investigation_id} sourceIds={sourceIds} context={context.data ?? ''} onInsert={t => editor.current && appendFromClaude(editor.current, t)} />
-          )}
         </aside>
       </div>
 

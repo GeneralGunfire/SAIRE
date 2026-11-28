@@ -5,6 +5,7 @@ import {
   MonitorUp,
   NotebookPen,
   PenLine,
+  Newspaper,
   Search,
   Settings,
   Users,
@@ -31,7 +32,7 @@ export const teamNav: NavGroup[] = [
       { label: 'Analysis & Notes', href: '/team/analysis', icon: NotebookPen }
     ]
   },
-  { title: 'Production', items: [{ label: 'Article Studio', href: '/team/studio', icon: PenLine }] },
+  { title: 'Production', items: [{ label: 'Article Studio', href: '/team/studio', icon: PenLine }, { label: 'Publishing', href: '/team/publishing', icon: Newspaper }] },
   {
     title: 'Workspace',
     items: [
@@ -72,6 +73,5 @@ export const investigationTabs = [
   { slug: 'data', label: 'Data' },
   { slug: 'notes', label: 'Notes & analysis' },
   { slug: 'writing', label: 'Writing' },
-  { slug: 'team', label: 'Team' },
-  { slug: 'assistant', label: 'Claude' }
+  { slug: 'team', label: 'Team' }
 ]

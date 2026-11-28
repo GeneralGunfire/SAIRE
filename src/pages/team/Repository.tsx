@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FileText, Globe, ImageIcon, LayoutGrid, LayoutList, Plus, Sparkles, StickyNote, Table2, Tags } from 'lucide-react'
 
-import { Assistant } from '@/components/research/assistant'
+import { PerplexityImport } from '@/components/research/perplexity-import'
 import { AddSourceDialog } from '@/components/research/source-add'
 import { sourceMeta, VerificationChip } from '@/components/research/source-bits'
 import { btn, btnGhost, btnSm, Chip, EmptyState, ErrorState, input, Notice, SearchBox, Select, TagList, useAction, useConfirm } from '@/components/research/ui'
@@ -56,8 +56,7 @@ export default function Repository() {
   const grid = params.get('layout') === 'grid'
 
   const [adding, setAdding] = useState(false)
-  const [selected, setSelected] = useState<string[]>([])
-  const [asking, setAsking] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [tagsOpen, setTagsOpen] = useState(false)
 
   const list = useAsync(() => listSources({ q, type, tag, publisher, from, to, status, archived, sort }), [q, type, tag, publisher, from, to, status, archived, sort])
@@ -89,8 +88,6 @@ export default function Repository() {
   }, [list.data, usage.data, inv, show])
 
   const publishers = useMemo(() => [...new Set((all.data ?? []).map(s => s.publisher).filter((p): p is string => !!p))].sort((a, b) => a.localeCompare(b)), [all.data])
-  const chosen = (list.data ?? []).filter(s => selected.includes(s.id))
-  const toggle = (id: string) => setSelected(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id].slice(-20)))
   const setup = isSetupError(list.err)
 
   return (
@@ -104,6 +101,11 @@ export default function Repository() {
           <button type='button' className={btnGhost} onClick={() => setTagsOpen(true)}>
             <Tags className='size-4' aria-hidden='true' /> Tags
           </button>
+          {canWrite && (
+            <button type='button' className={btnGhost} onClick={() => setImporting(true)}>
+              <Sparkles className='size-4' aria-hidden='true' /> Perplexity export
+            </button>
+          )}
           {canWrite && (
             <button type='button' className={btn} onClick={() => setAdding(true)}>
               <Plus className='size-4' aria-hidden='true' /> Add to repository
@@ -157,20 +159,6 @@ export default function Repository() {
             </div>
           </div>
 
-          {selected.length > 0 && (
-            <div className='bg-primary text-primary-foreground sticky top-2 z-10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm'>
-              <span>{selected.length} selected{selected.length === 20 ? ' (the most Claude is given at once)' : ''}</span>
-              <span className='flex gap-2'>
-                <button type='button' className='bg-primary-foreground text-primary inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium' onClick={() => setAsking(true)}>
-                  <Sparkles className='size-3.5' aria-hidden='true' /> Ask Claude about these
-                </button>
-                <button type='button' className='inline-flex h-8 items-center rounded-md border border-current/30 px-3 text-xs' onClick={() => setSelected([])}>
-                  Clear
-                </button>
-              </span>
-            </div>
-          )}
-
           <div className='mt-3'>
             {list.loading && !list.data ? (
               <Loading rows={6} />
@@ -186,21 +174,19 @@ export default function Repository() {
               )
             ) : grid ? (
               <ul className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-                {rows.map(s => <GridItem key={s.id} s={s} used={usedIn(s.id).length} picked={selected.includes(s.id)} onPick={() => toggle(s.id)} />)}
+                {rows.map(s => <GridItem key={s.id} s={s} used={usedIn(s.id).length} />)}
               </ul>
             ) : (
               <ul className='divide-y border-y'>
-                {rows.map(s => <ListItem key={s.id} s={s} used={usedIn(s.id).length} picked={selected.includes(s.id)} onPick={() => toggle(s.id)} />)}
+                {rows.map(s => <ListItem key={s.id} s={s} used={usedIn(s.id).length} />)}
               </ul>
             )}
           </div>
         </>
       )}
 
+      <PerplexityImport open={importing} onClose={() => setImporting(false)} onImported={id => { setImporting(false); navigate(`/team/repository/${id}`) }} />
       <AddSourceDialog open={adding} onClose={() => setAdding(false)} onAdded={id => { setAdding(false); navigate(`/team/repository/${id}`) }} />
-      <Dialog open={asking} onClose={() => setAsking(false)} title='Ask Claude about the selected sources' size='xl'>
-        <Assistant sources={chosen} fixedSelection initialSourceIds={chosen.map(s => s.id)} heading='Claude, with the selected sources' />
-      </Dialog>
       <TagsDialog open={tagsOpen} onClose={() => setTagsOpen(false)} tags={tags.data ?? []} onChanged={() => { tags.reload(); list.reload() }} />
     </div>
   )
@@ -216,11 +202,10 @@ function Flags({ s, used }: { s: SourceRow; used: number }) {
   )
 }
 
-function ListItem({ s, used, picked, onPick }: { s: SourceRow; used: number; picked: boolean; onPick: () => void }) {
+function ListItem({ s, used }: { s: SourceRow; used: number }) {
   const Icon = iconFor(s.source_type)
   return (
     <li className='flex items-start gap-3 py-3.5'>
-      <input type='checkbox' aria-label={`Select ${s.title}`} className='mt-1.5 size-4 accent-[#2a2926]' checked={picked} onChange={onPick} />
       <Icon className='text-muted-foreground mt-1 size-4 shrink-0' aria-hidden='true' />
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-1'>
@@ -238,15 +223,14 @@ function ListItem({ s, used, picked, onPick }: { s: SourceRow; used: number; pic
   )
 }
 
-function GridItem({ s, used, picked, onPick }: { s: SourceRow; used: number; picked: boolean; onPick: () => void }) {
+function GridItem({ s, used }: { s: SourceRow; used: number }) {
   const Icon = iconFor(s.source_type)
   return (
-    <li className={cn('hover:bg-muted/40 flex flex-col rounded-xl border bg-white p-4 transition-colors', picked && 'border-foreground')}>
+    <li className={cn('hover:bg-muted/40 flex flex-col rounded-xl border bg-white p-4 transition-colors',)}>
       <div className='flex items-start justify-between gap-2'>
         <span className='bg-secondary/70 grid size-10 place-items-center rounded-lg'>
           <Icon className='size-5' aria-hidden='true' />
         </span>
-        <input type='checkbox' aria-label={`Select ${s.title}`} className='size-4 accent-[#2a2926]' checked={picked} onChange={onPick} />
       </div>
       <Link to={`/team/repository/${s.id}`} className='mt-3 line-clamp-3 font-medium hover:underline'>{s.title}</Link>
       <p className='text-muted-foreground mt-1 text-xs'>{sourceMeta(s)}</p>

@@ -108,8 +108,8 @@ export function AddSourceDialog({ open, onClose, onAdded, initialTab = 'url', in
       setForm(prev => ({ ...prev, title: prev.title || f.name.replace(/\.[^.]+$/, ''), source_type: r.suggestedType, retrieved_at: prev.retrieved_at || today() }))
       setOutcome(
         r.status === 'ok'
-          ? { tone: 'ok', message: `Text read from the file (${(r.text ?? '').length.toLocaleString('en-ZA')} characters). It will be searchable and available to Claude.${r.note ? ' ' + r.note : ''}` }
-          : { tone: r.status === 'failed' ? 'error' : 'info', message: `${r.status === 'failed' ? 'Text could not be read. ' : ''}${r.note ?? ''} The file will still be stored, but it will not be searchable or readable by Claude.` },
+          ? { tone: 'ok', message: `Text read from the file (${(r.text ?? '').length.toLocaleString('en-ZA')} characters). It will be searchable .${r.note ? ' ' + r.note : ''}` }
+          : { tone: r.status === 'failed' ? 'error' : 'info', message: `${r.status === 'failed' ? 'Text could not be read. ' : ''}${r.note ?? ''} The file will still be stored, but it will not be searchable.` },
       )
     })
   }
@@ -264,7 +264,7 @@ export function AddSourceDialog({ open, onClose, onAdded, initialTab = 'url', in
             <Field label='Title' htmlFor='note-title'>
               <input id='note-title' data-autofocus className={input} value={form.title} onChange={e => set('title', e.target.value)} maxLength={500} />
             </Field>
-            <Field label='Note' htmlFor='note-body' hint='Kept in the repository as a source of type “research note”, so other investigations and Claude can use it.'>
+            <Field label='Note' htmlFor='note-body' hint='Kept in the repository as a source of type “research note”, so other investigations.'>
               <textarea id='note-body' className={textarea} rows={8} value={form.description ?? ''} onChange={e => set('description', e.target.value)} />
             </Field>
             <Field label='Tags'>

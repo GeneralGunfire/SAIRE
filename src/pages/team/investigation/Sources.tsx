@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 
 import { Link } from 'react-router-dom'
-import { FolderPlus, Link2, Plus } from 'lucide-react'
+import { FolderPlus, Link2, Plus, Sparkles } from 'lucide-react'
 
+import { PerplexityImport } from '@/components/research/perplexity-import'
 import { AddSourceDialog, SourcePicker } from '@/components/research/source-add'
 import { LinkSourcesDialog, OpenOriginal, sourceMeta, VerificationChip } from '@/components/research/source-bits'
 import { btn, btnGhost, btnSm, Chip, EmptyState, ErrorState, input, Notice, Select, textarea, useAction, useConfirm } from '@/components/research/ui'
@@ -21,6 +22,7 @@ export default function Sources() {
   const confirm = useConfirm()
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [status, setStatus] = useState('')
@@ -56,6 +58,9 @@ export default function Sources() {
           </button>
           <button type='button' className={btnGhost} onClick={() => setAdding(true)}>
             <Plus className='size-4' aria-hidden='true' /> New source
+          </button>
+          <button type='button' className={btnGhost} onClick={() => setImporting(true)}>
+            <Sparkles className='size-4' aria-hidden='true' /> Perplexity export
           </button>
         </div>
       </div>
@@ -102,6 +107,7 @@ export default function Sources() {
       </div>
 
       <SourcePicker open={picking} onClose={() => setPicking(false)} exclude={(data.data?.rows ?? []).map(r => r.source.id)} onPick={attach} confirmLabel='Add to investigation' title='Add sources from the repository' />
+      <PerplexityImport open={importing} investigationId={inv.id} onClose={() => setImporting(false)} onImported={() => { setImporting(false); refresh(); reloadCounts() }} />
       <AddSourceDialog open={adding} onClose={() => setAdding(false)} onAdded={async id => { setAdding(false); await attach([id]) }} />
     </div>
   )
@@ -133,7 +139,7 @@ function SourceRowItem({ s, note, questionIds, questions, findings, invId, onCha
           <p className='text-muted-foreground mt-0.5 text-xs'>{sourceMeta(s)}</p>
           <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
             <VerificationChip status={s.verification_status} />
-            {s.extraction_status === 'ok' ? <Chip tone='soft'>Text available to Claude</Chip> : <Chip tone='soft'>No readable text</Chip>}
+            {s.extraction_status === 'ok' ? <Chip tone='soft'>Text searchable</Chip> : <Chip tone='soft'>No readable text</Chip>}
           </div>
         </div>
         <div className='flex flex-wrap items-center gap-2'>

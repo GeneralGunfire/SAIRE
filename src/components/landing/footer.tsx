@@ -7,7 +7,8 @@ const columns = [
     title: 'Explore',
     links: [
       { label: 'Areas of examination', href: '#examine' },
-      { label: 'Latest research', href: '#research' }
+      { label: 'Latest research', href: '#research' },
+      { label: 'Read on the reader site', href: '/read' }
     ]
   },
   {

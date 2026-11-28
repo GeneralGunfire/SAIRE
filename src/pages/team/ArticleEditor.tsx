@@ -2,49 +2,38 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { Editor } from '@tiptap/core'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Archive, Download, Printer } from 'lucide-react'
+import { Archive, Download, Printer, Save } from 'lucide-react'
 
 import { ClaimsPanel, CommentsPanel, ReviewPanel, VersionsPanel } from '@/components/articles/panels'
-import { NoteAssistant, type Task } from '@/components/notes/note-assistant'
 import { ReferencePicker } from '@/components/notes/reference-picker'
-import { appendFromClaude, insertReference, RichEditor } from '@/components/notes/rich-editor'
+import { insertReference, RichEditor } from '@/components/notes/rich-editor'
 import { btn, btnGhost, btnSm, Chip, ErrorState, Field, input, Notice, Select, TagInput, textarea, useConfirm, useTeam } from '@/components/research/ui'
 import { Loading } from '@/components/ui/loading'
 import { useMe } from '@/lib/auth/auth'
-import { ArticleConflict, archiveArticle, createArticle, deleteArticle, getArticle, listClaims, listComments, listReviews, listVersions, moveStatus, saveArticle, snapshot, type Article, type ArticleDraft } from '@/lib/articles/api'
+import { ArticleConflict, archiveArticle, createArticle, deleteArticle, getArticle, listClaims, listComments, listReviews, listVersions, moveStatus, saveArticle, type Article, type ArticleDraft } from '@/lib/articles/api'
 import { fileSafe, toHtml, toMarkdown } from '@/lib/articles/export'
 import { canMove, NEXT, statusLabel, type ArticleStatus } from '@/lib/articles/workflow'
 import { StoryEditor, type StoryApi } from '@/components/story/story-editor'
 import { storyToHtml } from '@/components/story/export'
 import { defaultDesign, defaultPages, SIZES, storyToText, type SizeKey } from '@/lib/story/model'
-import { getAnalysis, listAnalyses } from '@/lib/data/api'
+import { listAnalyses } from '@/lib/data/api'
 import { docRefs, docToText, emptyDoc, REF_KINDS, textToDoc, wordCount, type DocNode, type Ref } from '@/lib/notes/doc'
 import { listInvestigations } from '@/lib/research/investigations'
 import { getSourcesByIds } from '@/lib/research/sources'
 import { fmtDateTime } from '@/lib/research/types'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
-import { resultToText } from '../../../supabase/functions/_shared/data-engine'
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
-type Tab = 'details' | 'evidence' | 'comments' | 'review' | 'versions' | 'claude' | 'export'
-
-const ARTICLE_TASKS: Task[] = [
-  { id: 'critique', label: 'Critique the argument', prompt: 'Read this article critically. Where does the argument go beyond the evidence in the linked sources and analyses? Where is a claim stated more strongly than the evidence allows, or a gap left unexplained? Quote the article’s wording and say what would support each point.' },
-  { id: 'outline', label: 'Suggest an outline', prompt: 'Using only the linked sources and analyses, suggest an outline for this article: headings and, under each, the points the evidence supports. Mark any point the evidence does not support.' },
-  { id: 'clarity', label: 'Flag unclear writing', prompt: 'Point out sentences that are hard to follow, jargon a general reader would not know, and passages that are too long. Quote each, and suggest a plainer wording. Do not change what is claimed.' },
-  { id: 'neutral', label: 'Check tone and fairness', prompt: 'Check the article’s tone. Where does it read as opinion presented as fact, use loaded words, or leave out a side that the sources give? Quote the passage and say why.' },
-  { id: 'headlines', label: 'Suggest headlines', prompt: 'Suggest five headlines that accurately reflect what the sources and the article support. Avoid anything that overstates the evidence.' },
-  { id: 'summary', label: 'Draft a summary', prompt: 'Write a neutral summary of this article in three or four sentences, using only what the article says.' },
-]
+type Tab = 'details' | 'evidence' | 'comments' | 'review' | 'versions' | 'export'
 
 const refPath = (r: Ref, inv: string | null) =>
   r.kind === 'finding' ? (inv ? `/team/investigations/${inv}/evidence` : '/team/investigations')
   : r.kind === 'question' ? (inv ? `/team/investigations/${inv}/questions` : '/team/investigations')
   : (REF_KINDS.find(k => k.kind === r.kind)?.path(r.id) ?? '/team')
 
-const download = (name: string, text: string, type: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+const download = (name: string, text: string | Uint8Array, type: string) => {
+  const url = URL.createObjectURL(new Blob([text as BlobPart], { type }))
   const a = document.createElement('a')
   a.href = url; a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -104,10 +93,12 @@ export default function ArticleEditor() {
   const invs = useAsync(() => listInvestigations({ sort: 'title' }), [])
 
   /* ---------- saving ---------- */
-  const flush = useCallback(async (force = false) => {
+  const touched = useRef(false)
+  const flush = useCallback(async (force = false, create = false) => {
     const d = latest.current
     if (!d || busy.current) return
-    if (!idRef.current && !d.title.trim() && !docToText(d.content).trim()) return
+    const hasContent = !!d.title.trim() || !!docToText(d.content).trim() || (d.format === 'story' && touched.current)
+    if (!idRef.current && !hasContent && !create) return
     busy.current = true
     setState('saving'); setErr(null)
     try {
@@ -133,13 +124,20 @@ export default function ArticleEditor() {
   const schedule = useCallback(() => { clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), 900) }, [flush])
 
   const change = (patch: Partial<ArticleDraft>) => {
+    touched.current = true
     if (!latest.current) return
     latest.current = { ...latest.current, ...patch }
     setDraft(latest.current)
     setState(s => (s === 'conflict' ? s : 'dirty'))
     schedule()
   }
-  useEffect(() => () => { clearTimeout(timer.current); if (latest.current && (idRef.current || docToText(latest.current.content).trim() || latest.current.title.trim())) void flush() }, [flush])
+  useEffect(() => () => { clearTimeout(timer.current); if (latest.current && (idRef.current || docToText(latest.current.content).trim() || latest.current.title.trim() || (latest.current.format === 'story' && touched.current))) void flush() }, [flush])
+  // Ctrl+S / Cmd+S saves now
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(timer.current); void flush(false, true) } }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [flush])
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => { if (state === 'dirty' || state === 'saving') e.preventDefault() }
     window.addEventListener('beforeunload', h)
@@ -153,19 +151,7 @@ export default function ArticleEditor() {
   const refreshAll = () => { claims.reload(); comments.reload(); reviews.reload(); versions.reload() }
   const adopt = (a: Article) => { setRow(a); known.current = a.updated_at; const d = toDraft(a); latest.current = d; setDraft(d); setText(a.body); setEditorKey(k => k + 1); setState('saved') }
 
-  /* ---------- claude ---------- */
   const cites = draft ? docRefs(draft.content) : []
-  const sourceIds = [...new Set([...cites.filter(r => r.kind === 'source').map(r => r.id), ...(claims.data ?? []).flatMap(c => c.refs.filter(r => r.kind === 'source').map(r => r.id))])]
-  const context = useAsync(async () => {
-    const parts: string[] = []
-    for (const r of [...cites, ...(claims.data ?? []).flatMap(c => c.refs)].filter((r, i, all) => r.kind === 'analysis' && all.findIndex(x => x.id === r.id) === i).slice(0, 6)) {
-      const a = await getAnalysis(r.id)
-      if (a) parts.push(`ANALYSIS “${a.title}”${a.interpretation ? `\nResearcher's reading: ${a.interpretation}` : ''}${a.snapshot ? `\n${resultToText({ columns: a.snapshot.columns, rows: a.snapshot.rows as never, notes: [], warnings: [] }, 25)}` : ''}`)
-    }
-    return parts.join('\n\n')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aid, claims.data, JSON.stringify(cites.map(c => c.id))])
-
   /* ---------- render ---------- */
   if (param !== 'new' && loaded.loading && !draft) return <div data-wide><Loading rows={5} /></div>
   if (loaded.error) return <div data-wide><ErrorState message='This article could not be loaded.' onRetry={loaded.reload} /></div>
@@ -186,7 +172,7 @@ export default function ArticleEditor() {
       return s ? [s.title, [s.publisher, s.published_at].filter(Boolean).join(', '), s.url].filter(Boolean).join('. ') : `${r.label} (${r.kind})`
     }
   }
-  const out = async (kind: 'md' | 'html' | 'print' | 'copy') => {
+  const out = async (kind: 'md' | 'html' | 'docx' | 'print' | 'copy') => {
     await flush()
     const d = await describe()
     const story = draft.format === 'story' && draft.pages && draft.design
@@ -197,7 +183,8 @@ export default function ArticleEditor() {
       return
     }
     const input = { title: draft.title, subtitle: draft.subtitle, summary: draft.summary, doc: story ? textToDoc(storyToText(draft.pages)) : draft.content, describe: d }
-    if (kind === 'md') download(`${fileSafe(draft.title)}.md`, toMarkdown(input), 'text/markdown')
+    if (kind === 'docx') { const { toDocxBytes } = await import('@/lib/articles/docx'); download(`${fileSafe(draft.title)}.docx`, toDocxBytes(input), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') }
+    else if (kind === 'md') download(`${fileSafe(draft.title)}.md`, toMarkdown(input), 'text/markdown')
     else if (kind === 'html') download(`${fileSafe(draft.title)}.html`, toHtml(input), 'text/html')
     else if (kind === 'copy') await navigator.clipboard.writeText(toMarkdown(input))
     else { const w = window.open('', '_blank'); if (w) { w.document.write(toHtml(input)); w.document.close(); w.focus(); setTimeout(() => w.print(), 300) } }
@@ -211,6 +198,7 @@ export default function ArticleEditor() {
         <span className='flex items-center gap-3 pt-3'>
           <Chip tone={st === 'published' ? 'dark' : st === 'approved' ? 'dark' : 'soft'}>{statusLabel(st)}</Chip>
           <span className='text-muted-foreground text-xs' role='status' aria-live='polite'>{status}</span>
+          {!frozen && <button type='button' className={btn} disabled={state === 'saving' || state === 'saved'} onClick={() => { clearTimeout(timer.current); void flush(false, true) }} title='Save now (Ctrl+S). Your work is also saved automatically.'><Save className='size-4' aria-hidden='true' /> {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save'}</button>}
         </span>
       </div>
       <input aria-label='Subtitle' className='placeholder:text-muted-foreground/50 text-muted-foreground mt-1 w-full bg-transparent text-lg outline-none' placeholder='Subtitle (optional)' value={draft.subtitle} onChange={e => change({ subtitle: e.target.value })} readOnly={frozen} />
@@ -276,7 +264,7 @@ export default function ArticleEditor() {
 
         <aside aria-label='About this article' className='min-w-0 space-y-4'>
           <div className='flex flex-wrap gap-x-1 border-b' role='tablist'>
-            {([['details', 'Details'], ['evidence', `Evidence${(claims.data ?? []).length ? ` (${claims.data!.length})` : ''}`], ['comments', `Comments${openComments ? ` (${openComments})` : ''}`], ['review', 'Review'], ['versions', 'Versions'], ['claude', 'Claude'], ['export', 'Export']] as [Tab, string][]).map(([t, label]) => (
+            {([['details', 'Details'], ['evidence', `Evidence${(claims.data ?? []).length ? ` (${claims.data!.length})` : ''}`], ['comments', `Comments${openComments ? ` (${openComments})` : ''}`], ['review', 'Review'], ['versions', 'Versions'], ['export', 'Export']] as [Tab, string][]).map(([t, label]) => (
               <button key={t} type='button' role='tab' aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-2.5 py-1.5 text-sm font-medium ${tab === t ? 'border-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'}`}>{label}</button>
             ))}
           </div>
@@ -294,7 +282,7 @@ export default function ArticleEditor() {
                     <Select aria-label='Move the article to' value='' onChange={async v => { if (!v || !row) return; if (frozen) return; await flush(); try { const a = await moveStatus(row, v); setRow(a); known.current = a.updated_at; versions.reload() } catch (e) { setErr(e instanceof Error ? e.message : 'Could not change the status.'); setState('error') } }}
                       placeholder={NEXT[st].filter(s => canMove(st, s)).length ? 'Choose a status…' : 'Use the Review tab'} options={NEXT[st].map(s => ({ value: s, label: statusLabel(s) }))} disabled={frozen} />
                   </Field>
-                  <p className='text-muted-foreground text-xs'>By {team.name(row.created_by)}. Started {fmtDateTime(row.created_at)}.</p>
+                  <p className='text-muted-foreground text-xs'>Written by {team.name(row.created_by)}{row.created_by === me.id ? ' (you)' : ''}. Started {fmtDateTime(row.created_at)}.</p>
                   <div className='flex flex-wrap items-center gap-3'>
                     <button type='button' className={btnSm} onClick={async () => { await archiveArticle(row.id, !row.archived); const fresh = await getArticle(row.id); if (fresh) { known.current = fresh.updated_at; setRow(fresh) } }}><Archive className='size-3.5' aria-hidden='true' /> {row.archived ? 'Restore from archive' : 'Archive'}</button>
                     {isAuthor && <button type='button' className='text-destructive text-xs underline underline-offset-4' onClick={async () => { if (!(await confirm({ title: 'Delete this article?', body: 'Its versions, comments and claims are deleted with it, for everyone. Archiving keeps them.', confirmLabel: 'Delete article' }))) return; clearTimeout(timer.current); latest.current = null; await deleteArticle(row.id); navigate('/team/studio') }}>Delete…</button>}
@@ -307,19 +295,16 @@ export default function ArticleEditor() {
 
           {tab !== 'details' && !row && <p className='text-muted-foreground text-sm'>Start writing first. The article is saved as you go, and then this becomes available.</p>}
 
-          {row && tab === 'evidence' && <ClaimsPanel article={row} claims={claims.data ?? []} articleText={text} sourceIds={sourceIds} getSelection={getSelection} onChanged={claims.reload} />}
+          {row && tab === 'evidence' && <ClaimsPanel article={row} claims={claims.data ?? []} getSelection={getSelection} onChanged={claims.reload} />}
           {row && tab === 'comments' && <CommentsPanel article={row} comments={comments.data ?? []} getSelection={getSelection} onChanged={comments.reload} userId={me.id} />}
           {row && tab === 'review' && <ReviewPanel article={row} claims={claims.data ?? []} comments={comments.data ?? []} reviews={reviews.data ?? []} versions={versions.data ?? []} userId={me.id} role={me.role} onChanged={refreshAll} onArticle={a => { adopt(a) }} />}
           {row && tab === 'versions' && <VersionsPanel article={row} versions={versions.data ?? []} onChanged={versions.reload} onRestored={adopt} />}
-          {tab === 'claude' && (
-            <NoteAssistant subject='article' tasks={ARTICLE_TASKS} noteText={text} investigationId={draft.investigation_id} sourceIds={sourceIds} context={context.data ?? ''}
-              onInsert={async t => { if (frozen) return; if (latest.current?.format === 'story') { if (idRef.current) { await flush(); await snapshot(idRef.current, 'before_claude', 'Before adding Claude’s text').catch(() => null); versions.reload() } storyApi.current?.addTextPage('From Claude (not yet reviewed)', t); return } if (!editor.current) return; if (idRef.current) { await flush(); await snapshot(idRef.current, 'before_claude', 'Before adding Claude’s text').catch(() => null); versions.reload() } appendFromClaude(editor.current, t) }} />
-          )}
           {tab === 'export' && (
             <div className='space-y-3'>
-              <p className='text-muted-foreground text-xs'>References you cited become numbered citations and a References list. Word (.docx) export is not available; use Print and choose “Save as PDF”.</p>
+              <p className='text-muted-foreground text-xs'>References you cited become numbered citations and a References list. Word and Markdown keep the text, headings, lists and links; use Print and choose “Save as PDF” for a designed story.</p>
               <div className='flex flex-wrap gap-2'>
                 <button type='button' className={btnSm} onClick={() => void out('md')}><Download className='size-3.5' aria-hidden='true' /> Markdown</button>
+                <button type='button' className={btnSm} onClick={() => void out('docx')}><Download className='size-3.5' aria-hidden='true' /> Word (.docx)</button>
                 <button type='button' className={btnSm} onClick={() => void out('html')}><Download className='size-3.5' aria-hidden='true' /> HTML</button>
                 <button type='button' className={btnSm} onClick={() => void out('copy')}>Copy Markdown</button>
                 <button type='button' className={btnSm} onClick={() => void out('print')}><Printer className='size-3.5' aria-hidden='true' /> Print or save as PDF</button>

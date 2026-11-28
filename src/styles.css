@@ -20,6 +20,54 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+@font-face {
+  font-family: 'Public Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/public-sans.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/dm-sans.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/manrope.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Work Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/work-sans.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/source-sans-3.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/figtree.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -390,3 +438,64 @@ table, .tabular, [data-numeric] { font-variant-numeric: tabular-nums; }
 main p, main li { text-wrap: pretty; }
 main h1, main h2, main h3 { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { .ui-modal { animation: none; } button:active:not(:disabled) { transform: none; } }
+
+/* ------------------------------------------------------------------------------------------------
+   Reader site. Colours, typeface and sizes come from the reader's own choices (set as --r-* variables
+   on the reader's root element), so the whole site follows them.
+   ------------------------------------------------------------------------------------------------ */
+@theme inline {
+  --color-r-bg: var(--r-bg);
+  --color-r-surface: var(--r-surface);
+  --color-r-fg: var(--r-fg);
+  --color-r-muted: var(--r-muted);
+  --color-r-line: var(--r-line);
+  --color-r-accent: var(--r-accent);
+}
+.reader { background: var(--r-bg); color: var(--r-fg); font-family: var(--font-sans); min-height: 100dvh; }
+.reader ::selection { background: color-mix(in srgb, var(--r-accent) 28%, transparent); }
+.reader a:focus-visible, .reader button:focus-visible, .reader input:focus-visible, .reader select:focus-visible, .reader textarea:focus-visible, .reader summary:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; border-radius: 4px; }
+.reader-display { letter-spacing: -0.035em; line-height: 1.04; text-wrap: balance; }
+.reader-kicker { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--r-accent); }
+
+/* The article body. Typeface, size, spacing and line length are the reader's. */
+.r-prose { font-family: var(--r-font); font-size: var(--r-size); line-height: var(--r-lh); max-width: var(--r-measure); }
+.r-prose > * + * { margin-top: 1.15em; }
+.r-prose p { text-wrap: pretty; }
+.r-prose.r-hyphens p { hyphens: auto; }
+.r-prose h2, .r-prose h3, .r-prose h4 { font-family: var(--font-sans); line-height: 1.2; letter-spacing: -0.02em; font-weight: 650; scroll-margin-top: 5.5rem; position: relative; }
+.r-prose h2 { font-size: 1.55em; margin-top: 2.1em; }
+.r-prose h3 { font-size: 1.25em; margin-top: 1.8em; }
+.r-prose h4 { font-size: 1.05em; margin-top: 1.5em; }
+.r-prose a { color: var(--r-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.r-prose ul, .r-prose ol { padding-left: 1.4em; }
+.r-prose ul { list-style: disc; } .r-prose ol { list-style: decimal; }
+.r-prose li + li { margin-top: 0.4em; }
+.r-prose blockquote { border-left: 3px solid var(--r-accent); padding-left: 1.1em; font-size: 1.12em; font-style: italic; color: var(--r-fg); }
+.r-prose hr { border: 0; border-top: 1px solid var(--r-line); margin: 2.2em 0; }
+.r-prose code { font-family: var(--font-mono); font-size: 0.88em; background: var(--r-surface); padding: 0.1em 0.35em; border-radius: 4px; }
+.r-prose pre { background: var(--r-surface); padding: 1em; border-radius: 10px; overflow-x: auto; font-size: 0.88em; }
+.r-prose mark { background: color-mix(in srgb, var(--r-accent) 22%, transparent); color: inherit; padding: 0 0.15em; }
+.r-prose table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.r-prose th, .r-prose td { border-bottom: 1px solid var(--r-line); padding: 0.55em 0.7em; text-align: left; vertical-align: top; }
+.r-prose th { font-weight: 650; }
+.r-prose sup.r-ref a { text-decoration: none; font-weight: 600; font-size: 0.78em; padding: 0 0.12em; }
+.r-focus-dim .r-prose > *:not(:hover):not(:focus-within) { opacity: 0.55; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) { .r-focus-dim .r-prose > * { transition: none; } }
+.r-hide-scroll { scrollbar-width: none; } .r-hide-scroll::-webkit-scrollbar { display: none; }
+.r-skip { position: absolute; left: -999px; top: 0.5rem; z-index: 100; background: var(--r-fg); color: var(--r-bg); padding: 0.5rem 0.9rem; border-radius: 8px; }
+.r-skip:focus { left: 0.75rem; }
+@media print { .r-noprint { display: none !important; } .reader { background: #fff; color: #000; } }
+
+/* Lists and links inside a story's text boxes (the editor, the reader site and print all draw the same pages). */
+.story-text ul, .story-text ol { margin: 0; padding-left: 1.25em; }
+.story-text ul { list-style: disc; } .story-text ol { list-style: decimal; }
+.story-text li { margin: .15em 0; }
+.story-text p, .story-text div { margin: 0; }
+.story-text a { text-decoration: underline; }
+.story-text sub, .story-text sup { font-size: .7em; }
+.story-page * { box-sizing: border-box; }
+
+/* Stable pages: no sideways jump when a scrollbar appears or a popup locks scrolling, and anchors clear the sticky header. */
+html { scrollbar-gutter: stable; scroll-padding-top: 5rem; }
+button, [role='button'], summary, label[for] { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

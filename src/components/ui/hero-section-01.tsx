@@ -18,7 +18,8 @@ const navigationData: NavigationSection[] = [
   { title: 'Home', href: '#' },
   { title: 'What we examine', href: '#examine' },
   { title: 'Research', href: '#research' },
-  { title: 'Method', href: '#method' }
+  { title: 'Method', href: '#method' },
+  { title: 'Read', href: '/read' }
 ]
 
 const buttonClass =
@@ -39,13 +40,19 @@ const Header = ({ navigationData }: { navigationData: NavigationSection[] }) => 
 
         <nav className='flex max-md:hidden'>
           {navigationData.map(item => (
-            <a
-              key={item.title}
-              href={item.href}
-              className='text-muted-foreground hover:text-primary px-3 py-1.5 text-base font-medium transition-colors'
-            >
-              {item.title}
-            </a>
+            item.href.startsWith('/') ? (
+              <Link key={item.title} to={item.href} className='text-muted-foreground hover:text-primary px-3 py-1.5 text-base font-medium transition-colors'>
+                {item.title}
+              </Link>
+            ) : (
+              <a
+                key={item.title}
+                href={item.href}
+                className='text-muted-foreground hover:text-primary px-3 py-1.5 text-base font-medium transition-colors'
+              >
+                {item.title}
+              </a>
+            )
           ))}
         </nav>
 
@@ -70,14 +77,20 @@ const Header = ({ navigationData }: { navigationData: NavigationSection[] }) => 
           {open && (
             <div className='bg-popover text-popover-foreground absolute top-full right-0 mt-2 w-56 rounded-lg border p-1 shadow-md'>
               {navigationData.map(item => (
-                <a
-                  key={item.title}
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className='hover:bg-accent block rounded-md px-2 py-1.5 text-sm'
-                >
-                  {item.title}
-                </a>
+                item.href.startsWith('/') ? (
+                  <Link key={item.title} to={item.href} onClick={() => setOpen(false)} className='hover:bg-accent block rounded-md px-2 py-1.5 text-sm'>
+                    {item.title}
+                  </Link>
+                ) : (
+                  <a
+                    key={item.title}
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    className='hover:bg-accent block rounded-md px-2 py-1.5 text-sm'
+                  >
+                    {item.title}
+                  </a>
+                )
               ))}
             </div>
           )}

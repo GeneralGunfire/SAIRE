@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 
-import { Link, useNavigate } from 'react-router-dom'
-import { Link2, MessageCircleQuestion, Sparkles, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Link2, MessageCircleQuestion, Trash2 } from 'lucide-react'
 
 import { LinkSourcesDialog, sourceMeta } from '@/components/research/source-bits'
 import { AiBadge, btn, btnGhost, btnSm, Chip, EmptyState, ErrorState, input, Notice, Select, textarea, useAction, useConfirm } from '@/components/research/ui'
@@ -18,7 +18,6 @@ type Filter = 'all' | QuestionStatus | 'lacking'
 
 export default function Questions() {
   const { inv, reloadCounts } = useInv()
-  const navigate = useNavigate()
   const confirm = useConfirm()
   const [text, setText] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -45,7 +44,6 @@ export default function Questions() {
     data.reload()
     reloadCounts()
   }
-  const ask = (prompt: string) => navigate(`/team/investigations/${inv.id}/assistant`, { state: { prompt } })
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -61,7 +59,7 @@ export default function Questions() {
 
   return (
     <div className='max-w-4xl'>
-      <p className='text-muted-foreground max-w-2xl text-sm'>Write down what you need to find out. Unanswered and unresolved questions stay visible across the investigation. A question is only marked answered by you, never by Claude.</p>
+      <p className='text-muted-foreground max-w-2xl text-sm'>Write down what you need to find out. Unanswered and unresolved questions stay visible across the investigation. A question is only marked answered by you.</p>
 
       <form onSubmit={submit} className='mt-6 flex gap-2'>
         <input aria-label='New research question' className={input} value={text} onChange={e => setText(e.target.value)} placeholder='What do we need to find out?' maxLength={1000} />
@@ -79,14 +77,6 @@ export default function Questions() {
             </button>
           ))}
         </div>
-        <div className='flex flex-wrap gap-2'>
-          <button type='button' className={btnSm} onClick={() => ask('Suggest new research questions we have not asked yet, based on what we have collected.')}>
-            <Sparkles className='size-3.5' aria-hidden='true' /> Ask Claude for more questions
-          </button>
-          <button type='button' className={btnSm} onClick={() => ask('Which of our research questions lack sufficient evidence, and why? List each with what is missing.')}>
-            <Sparkles className='size-3.5' aria-hidden='true' /> Which lack evidence?
-          </button>
-        </div>
       </div>
 
       <div className='mt-4'>
@@ -103,7 +93,7 @@ export default function Questions() {
         ) : (
           <ul className='divide-y border-y'>
             {shown.map(q => (
-              <QuestionRow key={q.id} q={q} ev={evidence(q)} allSources={data.data!.sources} invId={inv.id} lacking={lacking(q)} onChanged={refresh} onAsk={ask} onDelete={async () => {
+              <QuestionRow key={q.id} q={q} ev={evidence(q)} allSources={data.data!.sources} invId={inv.id} lacking={lacking(q)} onChanged={refresh} onDelete={async () => {
                 if (!(await confirm({ title: 'Delete this question?', body: 'Its notes and source links are deleted. Findings that were linked to it stay, unlinked.' }))) return
                 await deleteQuestion(q.id).then(refresh, () => null)
               }} />
@@ -115,14 +105,13 @@ export default function Questions() {
   )
 }
 
-function QuestionRow({ q, ev, allSources, invId, lacking, onChanged, onAsk, onDelete }: {
+function QuestionRow({ q, ev, allSources, invId, lacking, onChanged, onDelete }: {
   q: Question
   ev: { sources: string[]; findings: { id: string; title: string; kind: string }[] }
   allSources: Awaited<ReturnType<typeof listInvestigationSources>>[number]['source'][]
   invId: string
   lacking: boolean
   onChanged: () => void
-  onAsk: (p: string) => void
   onDelete: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -199,9 +188,6 @@ function QuestionRow({ q, ev, allSources, invId, lacking, onChanged, onAsk, onDe
           <div className='flex flex-wrap gap-2'>
             <button type='button' className={btnSm} onClick={() => setLinking(true)}>
               <Link2 className='size-3.5' aria-hidden='true' /> Link sources
-            </button>
-            <button type='button' className={btnSm} onClick={() => onAsk(`What do our sources currently establish about this question, and what do they not establish?\n\n"${q.question}"`)}>
-              <Sparkles className='size-3.5' aria-hidden='true' /> What do we know?
             </button>
             <button type='button' className={btnGhost + ' !h-8 !px-3 text-xs'} onClick={() => setOpen(false)}>
               Close

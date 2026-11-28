@@ -3,7 +3,8 @@ import { forwardRef, useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { Checkbox } from '@/components/ui/checkbox'
-import { teamSignIn, useAuth } from '@/lib/auth/auth'
+import { readerSignIn, teamSignIn, useAuth } from '@/lib/auth/auth'
+import { readerConfig } from '@/lib/reader/api'
 import { accounts, type AccountType } from '@/lib/auth-config'
 
 import { Field, FormMessage, PasswordInput, Spinner, fieldClass } from './fields'
@@ -36,10 +37,14 @@ export function LoginForm({ type }: { type: AccountType }) {
   const [errors, setErrors] = useState<Errors>({})
   const [username, setUsername] = useState('')
   const [busy, setBusy] = useState(false)
+  const [accountsOpen, setAccountsOpen] = useState(false)
 
   useEffect(() => {
     userRef.current?.focus()
   }, [])
+  useEffect(() => {
+    if (!isTeam) void readerConfig().then(c => setAccountsOpen(c.accounts))
+  }, [isTeam])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -68,7 +73,22 @@ export function LoginForm({ type }: { type: AccountType }) {
     else if (!EMAIL_RE.test(email)) next.email = 'Enter a valid email address.'
     if (!password) next.password = 'Enter your password.'
     else if (password.length < 8) next.password = 'Your password must be at least 8 characters.'
-    if (!next.email && !next.password) next.form = 'Reader accounts are not open yet. Please check back soon.'
+    if (!next.email && !next.password) {
+      setErrors({})
+      setBusy(true)
+      const open = (await readerConfig()).accounts
+      const result = await readerSignIn(email, password, data.get('keep') === 'on', open)
+      if (result) {
+        setBusy(false)
+        setErrors({ form: result.error })
+        if (passRef.current) passRef.current.value = ''
+        passRef.current?.focus()
+        return
+      }
+      await refresh()
+      navigate(from && from.startsWith('/read') ? from : account.destination, { replace: true })
+      return
+    }
     setErrors(next)
     if (next.email) userRef.current?.focus()
     else if (next.password) passRef.current?.focus()
@@ -103,7 +123,7 @@ export function LoginForm({ type }: { type: AccountType }) {
       </nav>
 
       <form noValidate onSubmit={onSubmit} aria-busy={busy} aria-label={`${account.label} login`} className='flex flex-col gap-5'>
-        {errors.form && <FormMessage tone={isTeam ? 'error' : 'info'}>{errors.form}</FormMessage>}
+        {errors.form && <FormMessage tone='error'>{errors.form}</FormMessage>}
 
         {isTeam ? (
           <Field id={userId} label='Username'>
@@ -155,24 +175,26 @@ export function LoginForm({ type }: { type: AccountType }) {
         </Field>
 
         <div className='flex items-center justify-between text-sm'>
+          <Checkbox name='keep' defaultChecked>
+            Keep me signed in
+          </Checkbox>
           {isTeam ? (
-            <Checkbox name='keep' defaultChecked>
-              Keep me signed in
-            </Checkbox>
+            <button
+              type='button'
+              onClick={() => setResetNote(true)}
+              className='text-muted-foreground hover:text-foreground underline-offset-4 transition-colors hover:underline'
+            >
+              Reset password
+            </button>
           ) : (
-            <span />
+            <Link to='/forgot-password' className='text-muted-foreground hover:text-foreground underline-offset-4 transition-colors hover:underline'>
+              Reset password
+            </Link>
           )}
-          <button
-            type='button'
-            onClick={() => setResetNote(true)}
-            className='text-muted-foreground hover:text-foreground underline-offset-4 transition-colors hover:underline'
-          >
-            Reset password
-          </button>
         </div>
         {resetNote && (
           <FormMessage tone='info'>
-            {isTeam ? 'Ask an administrator to reset your password.' : 'Password reset will be available once accounts launch.'}
+            Ask an administrator to reset your password.
           </FormMessage>
         )}
 
@@ -187,7 +209,14 @@ export function LoginForm({ type }: { type: AccountType }) {
       </form>
 
       <p className='text-muted-foreground text-center text-sm'>
-        {account.createAccountHref ? (
+        {account.createAccountHref && !accountsOpen ? (
+          <>
+            You do not need an account to read.{' '}
+            <Link to='/read' className='text-foreground font-semibold underline-offset-4 hover:underline'>
+              Go to the reader site
+            </Link>
+          </>
+        ) : account.createAccountHref ? (
           <>
             New to SAIRE?{' '}
             <Link to={account.createAccountHref} className='text-foreground font-semibold underline-offset-4 hover:underline'>

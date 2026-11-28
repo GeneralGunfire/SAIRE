@@ -1,6 +1,6 @@
 /**
  * Helpers for the rich-text document used by notes and articles. The editor stores its document as JSON; a plain-text
- * copy is kept beside it for searching, for Claude, and for anything that cannot show formatting.
+ * copy is kept beside it for searching and for anything that cannot show formatting.
  */
 
 export type RefKind = 'source' | 'dataset' | 'analysis' | 'finding' | 'question' | 'note'

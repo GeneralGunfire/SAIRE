@@ -161,14 +161,6 @@ export async function respondToReview(a: Article, userId: string, decision: 'app
   return rows[0]
 }
 
-export async function publishArticle(a: Article): Promise<Article> {
-  if (a.status !== 'approved') throw new Error('Only an approved article can be published.')
-  await snapshot(a.id, 'status', 'Published')
-  const rows = must(await supabase.from('articles').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', a.id).select('*'), 'publish') as Article[]
-  await logActivity({ investigation_id: a.investigation_id, type: 'article_published', summary: `Published “${a.title.slice(0, 100)}”` })
-  return rows[0]
-}
-
 /* ---------- comments ---------- */
 
 export type Comment = { id: string; article_id: string; parent_id: string | null; body: string; quote: string | null; resolved: boolean; resolved_by: string | null; created_by: string; created_at: string }

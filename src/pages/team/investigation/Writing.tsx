@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { FileText, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { FileText, Plus, Trash2 } from 'lucide-react'
 
 import { InvestigationArticles } from '@/components/articles/investigation-articles'
 import { LinkSourcesDialog, sourceMeta } from '@/components/research/source-bits'
-import { btn, btnGhost, btnSm, EmptyState, ErrorState, input, Notice, textarea, useAction, useConfirm } from '@/components/research/ui'
+import { btn, btnSm, EmptyState, ErrorState, input, Notice, textarea, useAction, useConfirm } from '@/components/research/ui'
 import { Loading } from '@/components/ui/loading'
 import { useMe } from '@/lib/auth/auth'
-import { AssistantError, chat } from '@/lib/research/ai'
 import { errorMessage } from '@/lib/research/db'
 import { listInvestigationSources } from '@/lib/research/sources'
 import type { Doc } from '@/lib/research/types'
@@ -17,14 +16,6 @@ import { useAsync } from '@/lib/use-async'
 import { cn } from '@/lib/utils'
 
 import { useInv } from '../Investigation'
-
-const AI_ACTIONS = [
-  ['Outline', 'Create a clear outline for an article or report from our research. Cite the sources each section would rely on.'],
-  ['Suggest a structure', 'Suggest a structure for an article or report, and say what evidence is still needed for each part.'],
-  ['Summarise', 'Summarise the research so far in plain language, as a researcher would for a colleague.'],
-  ['Improve selection', 'Improve the selected text: make it clearer and tighter without adding any claim that is not in the research.'],
-  ['Check against evidence', 'Review the draft against our research. List every claim that lacks support in the material, and every place the draft goes beyond what the sources say.'],
-] as const
 
 /** A working area for text that comes out of the research. Research material and written output are kept apart. */
 export default function Writing() {
@@ -104,7 +95,7 @@ export default function Writing() {
             }}
           />
         ) : !list.loading && docs.length === 0 ? (
-          <EmptyState title='Start writing.'>Create a draft to write up what the research shows. You can attach sources and findings to it and ask Claude to outline, summarise or tighten the text.</EmptyState>
+          <EmptyState title='Start writing.'>Create a draft to write up what the research shows. You can attach sources and findings to it.</EmptyState>
         ) : null}
       </div>
     </div>
@@ -228,7 +219,6 @@ function Editor({ doc, invId, onSaved, onDeleted }: { doc: Doc; invId: string; o
         </div>
       </div>
 
-      <WritingAssistant invId={invId} doc={{ id: doc.id, title, body }} sourceIds={attached.map(s => s.id)} area={area} onInsert={insert} />
 
       <LinkSourcesDialog
         open={linking === 'sources'}
@@ -248,63 +238,5 @@ function Editor({ doc, invId, onSaved, onDeleted }: { doc: Doc; invId: string; o
         onSave={async ids => { await setDocLinks(doc.id, links.data?.sources ?? [], ids); links.reload() }}
       />
     </div>
-  )
-}
-
-function WritingAssistant({ invId, doc, sourceIds, area, onInsert }: { invId: string; doc: { id: string; title: string; body: string }; sourceIds: string[]; area: React.RefObject<HTMLTextAreaElement | null>; onInsert: (t: string, replace?: boolean) => void }) {
-  const [text, setText] = useState('')
-  const [reply, setReply] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function ask(q: string) {
-    if (!q.trim()) return
-    const el = area.current
-    const selection = el && el.selectionEnd > el.selectionStart ? el.value.slice(el.selectionStart, el.selectionEnd) : undefined
-    setPending(true)
-    setError(null)
-    setReply(null)
-    try {
-      const r = await chat([{ role: 'user', content: q }], { investigationId: invId, documentId: doc.id, selection, sourceIds: sourceIds.length ? sourceIds : undefined })
-      setReply(r.content)
-    } catch (e) {
-      setError(e instanceof AssistantError ? e.message : errorMessage(e))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return (
-    <section className='border-border mt-8 border-t pt-4' aria-labelledby='write-ai'>
-      <h3 id='write-ai' className='flex items-center gap-2 text-sm font-semibold'>
-        <Sparkles className='size-4' aria-hidden='true' /> Ask Claude about this draft
-      </h3>
-      <p className='text-muted-foreground mt-1 text-xs'>Claude sees this draft and the investigation’s research{sourceIds.length ? ` (limited to the ${sourceIds.length} attached source${sourceIds.length === 1 ? '' : 's'})` : ''}. Select text first to work on just that passage. Nothing changes until you insert it.</p>
-      <div className='mt-3 flex flex-wrap gap-2'>
-        {AI_ACTIONS.map(([label, prompt]) => (
-          <button key={label} type='button' className={btnSm} disabled={pending} onClick={() => void ask(prompt)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <form className='mt-3 flex gap-2' onSubmit={e => { e.preventDefault(); void ask(text) }}>
-        <input aria-label='Ask Claude' className={input} value={text} onChange={e => setText(e.target.value)} placeholder='Or ask for something specific' />
-        <button type='submit' className={btnGhost} disabled={pending || !text.trim()}>Ask</button>
-      </form>
-      {pending && <p className='text-muted-foreground mt-3 text-sm' role='status'>Claude is reading the draft and the research…</p>}
-      {error && <div className='mt-3'><Notice>{error}</Notice></div>}
-      {reply && (
-        <div className='mt-3 rounded-xl border bg-white p-4'>
-          <p className='text-muted-foreground mb-2 text-[11px] font-medium'>Claude’s suggestion (AI-assisted, for you to check)</p>
-          <div className='text-sm leading-relaxed whitespace-pre-wrap'>{reply}</div>
-          <div className='mt-3 flex flex-wrap gap-2'>
-            <button type='button' className={btnSm} onClick={() => onInsert(`\n\n${reply}\n`)}>Insert at cursor</button>
-            <button type='button' className={btnSm} onClick={() => onInsert(reply, true)}>Replace selection</button>
-            <button type='button' className={btnSm} onClick={() => void navigator.clipboard?.writeText(reply)}>Copy</button>
-            <button type='button' className={btnSm} onClick={() => setReply(null)}>Dismiss</button>
-          </div>
-        </div>
-      )}
-    </section>
   )
 }

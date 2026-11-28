@@ -60,7 +60,7 @@ export default function InvestigationsPage() {
     <>
       <PageHeader
         title='Investigations'
-        description='Each investigation is a working environment: its question, sources, evidence, notes and writing, with Claude alongside.'
+        description='Each investigation is a working environment: its question, sources, evidence, notes and writing.'
         action={canWrite ? { href: '/team/investigations/new', label: 'New investigation' } : undefined}
       />
 
@@ -145,7 +145,7 @@ export default function InvestigationsPage() {
                 <EmptyState title='Nothing is archived.'>Archived investigations keep all their research and appear here.</EmptyState>
               ) : (
                 <EmptyState title='No investigations yet.' action={<Link to='/team/investigations/new' className='bg-primary text-primary-foreground inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium'>Start the first one</Link>}>
-                  An investigation brings together a question, the sources and evidence for it, your notes and writing, and Claude.
+                  An investigation brings together a question, the sources and evidence for it, your notes and writing.
                 </EmptyState>
               )
             ) : (

@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { Download } from 'lucide-react'
 
 import { btn, btnGhost, Chip, Field, input, Notice, Select, useAction } from '@/components/research/ui'
+import { AvatarEditor } from '@/components/ui/avatar-editor'
 import { useToast } from '@/components/ui/toast'
 import { ChangePasswordForm } from '@/components/team/change-password'
 import { teamSignOut, useAuth, useMe } from '@/lib/auth/auth'
-import { capabilities } from '@/lib/research/ai'
+import { getReaderAccounts, setReaderAccounts } from '@/lib/articles/publish'
 import { must, supabase } from '@/lib/research/db'
 import { adminServiceStatus } from '@/lib/team/members'
 import { roleLabel } from '@/lib/team/roles'
@@ -47,7 +48,6 @@ export default function Settings() {
 
   const toast = useToast()
   const change = async (patch: Parameters<typeof update>[0]) => { const m = await update(patch); setMsg(m); if (!m) toast('Saved') }
-  const caps = useAsync(() => (isAdmin ? capabilities().catch(() => null) : Promise.resolve(undefined)), [isAdmin])
   const svc = useAsync(() => (isAdmin ? adminServiceStatus() : Promise.resolve(undefined)), [isAdmin])
 
   const exportMine = async () => {
@@ -67,6 +67,7 @@ export default function Settings() {
 
       <div className='mt-8'>
         <Block id='s-profile' title='Profile' hint='Who you are to the rest of the team.'>
+          <div className='mb-6'><AvatarEditor userId={me.id} name={name || me.username || ''} buttonClass={btnGhost} quietClass={btnGhost} textClass='text-xs' /></div>
           <form className='space-y-4' onSubmit={async e => { e.preventDefault(); const ok = await act.run(async () => { must(await supabase.from('profiles').update({ display_name: name.trim() || null }).eq('id', me.id), 'save your name'); await refresh(); return true }); setNameSaved(!!ok) }}>
             <Field label='Name' hint='Shown on everything you write.' htmlFor='s-name'><input id='s-name' className={input} maxLength={120} value={name} onChange={e => { setName(e.target.value); setNameSaved(false) }} /></Field>
             <dl className='grid grid-cols-[7rem_1fr] gap-y-2 text-sm'>
@@ -122,21 +123,16 @@ export default function Settings() {
         {isAdmin && (
           <Block id='s-workspace' title='Workspace' hint='Only administrators see and change this. It applies to everyone.'>
             <label className='flex items-start gap-3 text-sm'>
-              <input type='checkbox' className='mt-1 accent-[#2a2926]' checked={workspace.ai_enabled} onChange={async e => setMsg(await updateWorkspace({ ai_enabled: e.target.checked }))} />
-              <span><span className='font-medium'>Claude is on</span><span className='text-muted-foreground block text-xs'>When off, every Claude feature in SAIRE refuses to run and says an administrator turned it off. Reading a web address when adding a source still works.</span></span>
-            </label>
-            <label className='flex items-start gap-3 text-sm'>
               <input type='checkbox' className='mt-1 accent-[#2a2926]' checked={workspace.strict_publish} onChange={async e => setMsg(await updateWorkspace({ strict_publish: e.target.checked }))} />
               <span><span className='font-medium'>Publish only with a clean checklist</span><span className='text-muted-foreground block text-xs'>When on, an article cannot be published while any warning is open, such as unchecked claims or unresolved comments. Blockers always stop publication.</span></span>
             </label>
+            <ReaderAccountsSwitch />
           </Block>
         )}
 
         {isAdmin && (
           <Block id='s-status' title='What is switched on' hint='Whether the services SAIRE relies on are set up.'>
             <dl className='grid grid-cols-[10rem_1fr] gap-y-3 text-sm'>
-              <dt className='text-muted-foreground'>Claude assistant</dt>
-              <dd>{caps.loading ? 'Checking…' : caps.data === null ? <Chip tone='red'>Not deployed</Chip> : caps.data?.configured ? <Chip tone='dark'>Ready{caps.data.model ? ` (${caps.data.model})` : ''}</Chip> : <Chip tone='amber'>Deployed, but no Anthropic key yet</Chip>}</dd>
               <dt className='text-muted-foreground'>Account service</dt>
               <dd>{svc.loading ? 'Checking…' : svc.data === 'deployed' ? <Chip tone='dark'>Ready</Chip> : svc.data === 'missing' ? <Chip tone='red'>Not deployed: adding people will not work</Chip> : <Chip tone='amber'>Could not be checked</Chip>}</dd>
             </dl>
@@ -144,6 +140,26 @@ export default function Settings() {
           </Block>
         )}
       </div>
+    </div>
+  )
+}
+
+
+/** Opens or closes reader sign-up. Off by default: the sign-in service is shared with another application. */
+function ReaderAccountsSwitch() {
+  const me = useMe()
+  const [on, setOn] = useState<boolean | null | undefined>(undefined)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => { void getReaderAccounts().then(setOn) }, [])
+  if (on === undefined) return null
+  if (on === null) return <p className='text-muted-foreground text-xs'>Reader sign-up cannot be switched here until supabase/saire/011_readers.sql has been run.</p>
+  return (
+    <div className='space-y-1.5'>
+      <label className='flex items-start gap-3 text-sm'>
+        <input type='checkbox' className='mt-1 accent-[#2a2926]' checked={on} onChange={async e => { setErr(null); try { await setReaderAccounts(e.target.checked, me.id); setOn(e.target.checked) } catch { setErr('That could not be saved.') } }} />
+        <span><span className='font-medium'>Let readers create accounts</span><span className='text-muted-foreground block text-xs'>Off by default. Reader accounts share the sign-in service with Margin, which currently refuses new accounts and adds its own records for each one. Switch this on only after that has been made safe (see docs/readers.md). Until then readers use the site without an account and their library stays on their device.</span></span>
+      </label>
+      {err && <p className='text-destructive text-xs' role='alert'>{err}</p>}
     </div>
   )
 }

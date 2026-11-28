@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useScrollLock } from '@/lib/use-scroll-lock'
 import { Note } from './note'
 
 // Only the top-most dialog (or viewer) answers Escape, so closing a popup never closes the one behind it.
@@ -36,6 +37,7 @@ export function Dialog({ open, onClose, title, header, footer, notice, children,
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useEscape(() => { if (dismissable) onClose() }, open)
+  useScrollLock(open)
 
   useEffect(() => {
     if (!open) return

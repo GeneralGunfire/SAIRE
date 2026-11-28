@@ -1,19 +1,20 @@
 import { useState } from 'react'
 
-import { Check, Sparkles, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 
 import { ReferencePicker } from '@/components/notes/reference-picker'
 import { AiBadge, btn, btnGhost, btnSm, Chip, Field, input, Notice, Select, textarea, useAction, useConfirm, useTeam } from '@/components/research/ui'
+import { PublishDialog } from '@/components/articles/publish-dialog'
 import { Avatar } from '@/components/ui/avatar'
 import { Dialog } from '@/components/ui/dialog'
 import {
-  addClaim, addComment, deleteClaim, deleteComment, publishArticle, requestReview, resolveComment, respondToReview, restoreVersion, snapshot, updateClaim,
+  addClaim, addComment, deleteClaim, deleteComment, requestReview, resolveComment, respondToReview, restoreVersion, snapshot, updateClaim,
   type Article, type Claim, type Comment, type Version,
 } from '@/lib/articles/api'
 import { diffParagraphs, diffSummary } from '@/lib/articles/diff'
-import { CLAIM_STATUSES, claimLabel, publishChecklist, statusLabel, type ClaimStatus, type ReviewRow } from '@/lib/articles/workflow'
+import { publicationFor, unpublish, type Publication } from '@/lib/articles/publish'
+import { CLAIM_STATUSES, publishChecklist, statusLabel, type ReviewRow } from '@/lib/articles/workflow'
 import { refKindLabel, type Ref } from '@/lib/notes/doc'
-import { checkClaims, suggestClaims, type ClaimVerdict } from '@/lib/research/ai'
 import { fmtDateTime } from '@/lib/research/types'
 import { teamMembers } from '@/lib/team/members'
 import { useSettings } from '@/lib/team/settings'
@@ -25,48 +26,26 @@ type Review = ReviewRow & { body: string | null }
 
 /* ------------------------------------------------------------------ claims and evidence ------------------------------------------------------------------ */
 
-const VERDICT_TEXT: Record<ClaimVerdict['verdict'], string> = { supported: 'Claude found support in the sources', partly: 'Claude found partial support', not_found: 'Claude found nothing about this in the sources', contradicted: 'Claude found a source that says the opposite' }
-const VERDICT_TO_STATUS: Record<ClaimVerdict['verdict'], ClaimStatus> = { supported: 'supported', partly: 'partly', not_found: 'unsupported', contradicted: 'disputed' }
 
-export function ClaimsPanel({ article, claims, articleText, sourceIds, getSelection, onChanged }: { article: Article; claims: Claim[]; articleText: string; sourceIds: string[]; getSelection: () => string; onChanged: () => void }) {
+export function ClaimsPanel({ article, claims, getSelection, onChanged }: { article: Article; claims: Claim[]; getSelection: () => string; onChanged: () => void }) {
   const act = useAction()
   const confirm = useConfirm()
   const [draft, setDraft] = useState('')
   const [picking, setPicking] = useState<string | null>(null)
-  const [verdicts, setVerdicts] = useState<Record<string, ClaimVerdict>>({})
-  const [busy, setBusy] = useState<null | 'check' | 'suggest'>(null)
   const [aiErr, setAiErr] = useState<string | null>(null)
 
-  const evidenceSources = [...new Set([...sourceIds, ...claims.flatMap(c => c.refs.filter(r => r.kind === 'source').map(r => r.id))])]
   const summary = CLAIM_STATUSES.map(s => ({ ...s, n: claims.filter(c => c.status === s.value).length })).filter(s => s.n)
 
-  const check = async () => {
-    setBusy('check'); setAiErr(null)
-    try {
-      const r = await checkClaims(claims.map(c => ({ id: c.id, text: c.text })), { investigationId: article.investigation_id ?? undefined, sourceIds: evidenceSources.length ? evidenceSources : undefined })
-      setVerdicts(Object.fromEntries(r.items.map(i => [i.id, i])))
-    } catch (e) { setAiErr(e instanceof Error ? e.message : 'Claude could not be reached.') } finally { setBusy(null) }
-  }
-  const suggest = async () => {
-    setBusy('suggest'); setAiErr(null)
-    try {
-      const r = await suggestClaims(articleText.slice(0, 40000), {})
-      const have = new Set(claims.map(c => c.text.trim().toLowerCase()))
-      for (const i of r.items.filter(i => !have.has(i.text.trim().toLowerCase()))) await addClaim(article.id, i.text, 'ai_suggested')
-      onChanged()
-    } catch (e) { setAiErr(e instanceof Error ? e.message : 'Claude could not be reached.') } finally { setBusy(null) }
-  }
 
   return (
     <div className='space-y-4'>
-      <p className='text-muted-foreground text-xs'>List the factual claims the article makes and what supports each. Claude can suggest claims and say what the sources say, but only you decide a claim’s status.</p>
+      <p className='text-muted-foreground text-xs'>List the factual claims the article makes and what supports each. Only you decide a claim’s status.</p>
       {summary.length > 0 && <p className='flex flex-wrap gap-1.5'>{summary.map(s => <Chip key={s.value} tone={s.value === 'supported' ? 'dark' : s.value === 'unchecked' ? 'soft' : s.value === 'partly' ? 'amber' : 'red'}>{s.n} {s.label.toLowerCase()}</Chip>)}</p>}
       {act.error && <Notice>{act.error}</Notice>}
       {aiErr && <Notice>{aiErr}</Notice>}
 
       <ul className='space-y-3'>
         {claims.map(c => {
-          const v = verdicts[c.id]
           return (
             <li key={c.id} className='space-y-2 rounded-lg border bg-white p-3'>
               <div className='flex items-start justify-between gap-2'>
@@ -85,18 +64,6 @@ export function ClaimsPanel({ article, claims, articleText, sourceIds, getSelect
                 <button type='button' className={btnSm} onClick={() => setPicking(c.id)}>Add evidence</button>
               </div>
               {c.status === 'supported' && c.refs.length === 0 && <p className='text-xs text-blue-800'>Marked supported, but no evidence is listed.</p>}
-              {v && (
-                <div className='bg-secondary/40 space-y-1 rounded-md p-2 text-xs'>
-                  <p className='flex items-center gap-2'><AiBadge /> <span className='font-medium'>{VERDICT_TEXT[v.verdict]}</span></p>
-                  <p>{v.explanation}</p>
-                  {v.sources.length > 0 && <p className='text-muted-foreground'>Sources: {v.sources.map(s => s.label).join('; ')}</p>}
-                  {v.quote && <p className={v.quoteFound === false ? 'text-destructive' : 'text-muted-foreground'}>“{v.quote}”{v.quoteFound === false ? ' (this wording was not found in the source: do not rely on it)' : ''}</p>}
-                  <div className='flex flex-wrap gap-1.5 pt-1'>
-                    <button type='button' className={btnSm} onClick={() => act.run(async () => { await updateClaim(c.id, { status: VERDICT_TO_STATUS[v.verdict], refs: [...c.refs, ...v.sources.filter(s => !c.refs.some(r => r.id === s.id)).map(s => ({ kind: 'source' as const, id: s.id, label: s.label }))] }); setVerdicts(({ [c.id]: _, ...rest }) => rest); onChanged() })}>Accept: {claimLabel(VERDICT_TO_STATUS[v.verdict]).toLowerCase()}, add these sources</button>
-                    <button type='button' className={btnSm} onClick={() => setVerdicts(({ [c.id]: _, ...rest }) => rest)}>Dismiss</button>
-                  </div>
-                </div>
-              )}
             </li>
           )
         })}
@@ -110,10 +77,6 @@ export function ClaimsPanel({ article, claims, articleText, sourceIds, getSelect
           <button type='button' className={btnGhost} onClick={() => { const s = getSelection(); if (s.trim()) setDraft(s.trim()); else setAiErr('Select some text in the article first.') }}>Use the selected text</button>
         </div>
       </form>
-      <div className='flex flex-wrap gap-2 border-t pt-3'>
-        <button type='button' className={btnSm} disabled={!!busy || !articleText.trim()} onClick={suggest}><Sparkles className='size-3.5' aria-hidden='true' /> {busy === 'suggest' ? 'Reading…' : 'Suggest claims from the text'}</button>
-        <button type='button' className={btnSm} disabled={!!busy || claims.length === 0} onClick={check}><Sparkles className='size-3.5' aria-hidden='true' /> {busy === 'check' ? 'Checking…' : 'Check against the linked sources'}</button>
-      </div>
       <ReferencePicker open={!!picking} onClose={() => setPicking(null)} investigationId={article.investigation_id} kinds={['source', 'dataset', 'analysis', 'finding', 'note']} onPick={async (r: Ref) => {
         const c = claims.find(x => x.id === picking)
         if (c && !c.refs.some(x => x.kind === r.kind && x.id === r.id)) await act.run(async () => { await updateClaim(c.id, { refs: [...c.refs, r] }); onChanged() })
@@ -125,7 +88,7 @@ export function ClaimsPanel({ article, claims, articleText, sourceIds, getSelect
 /* ------------------------------------------------------------------ comments ------------------------------------------------------------------ */
 
 export function CommentsPanel({ article, comments, getSelection, onChanged, userId }: { article: Article; comments: Comment[]; getSelection: () => string; onChanged: () => void; userId: string }) {
-  const { name } = useTeam()
+  const { name, avatar } = useTeam()
   const act = useAction()
   const [draft, setDraft] = useState('')
   const [quote, setQuote] = useState('')
@@ -142,7 +105,7 @@ export function CommentsPanel({ article, comments, getSelection, onChanged, user
           <li key={c.id} className={cn('space-y-1.5 rounded-lg border bg-white p-3 text-sm', c.resolved && 'opacity-60')}>
             {c.quote && <p className='border-l-2 pl-2 text-xs italic'>{c.quote}</p>}
             <p className='whitespace-pre-line'>{c.body}</p>
-            <p className='text-muted-foreground flex items-center gap-1.5 text-[11px]'><Avatar name={name(c.created_by)} id={c.created_by} size={18} />{name(c.created_by)} · {fmtDateTime(c.created_at)}{c.resolved ? ` · resolved by ${name(c.resolved_by)}` : ''}</p>
+            <p className='text-muted-foreground flex items-center gap-1.5 text-[11px]'><Avatar name={name(c.created_by)} id={c.created_by} size={18} src={avatar(c.created_by)} />{name(c.created_by)} · {fmtDateTime(c.created_at)}{c.resolved ? ` · resolved by ${name(c.resolved_by)}` : ''}</p>
             {comments.filter(r => r.parent_id === c.id).map(r => (
               <div key={r.id} className='bg-secondary/40 ml-3 rounded-md p-2'>
                 <p className='whitespace-pre-line text-xs'>{r.body}</p>
@@ -190,6 +153,9 @@ export function ReviewPanel({ article, claims, comments, reviews, versions, user
   const [reviewer, setReviewer] = useState('')
   const [note, setNote] = useState('')
   const [answer, setAnswer] = useState('')
+  const [publishing, setPublishing] = useState(false)
+  const live = useAsync(() => publicationFor(article.id), [article.id, article.status, article.updated_at])
+  const pub: Publication | null = live.data ?? null
   const isAuthor = article.created_by === userId
   const request = reviews.find(r => r.decision === 'requested')
   const open = comments.filter(c => !c.parent_id && !c.resolved).length
@@ -202,6 +168,7 @@ export function ReviewPanel({ article, claims, comments, reviews, versions, user
 
   return (
     <div className='space-y-4'>
+      <PublishDialog open={publishing} onClose={() => setPublishing(false)} article={article} onPublished={a => { onArticle(a); onChanged() }} />
       <p className='text-sm'>Status: <span className='font-medium'>{statusLabel(article.status)}</span></p>
       {act.error && <Notice>{act.error}</Notice>}
 
@@ -232,7 +199,19 @@ export function ReviewPanel({ article, claims, comments, reviews, versions, user
 
       {(article.status === 'approved' || article.status === 'published') && (
         <div className='space-y-2'>
-          {article.status === 'published' ? <p className='text-sm'>Published {article.published_at ? fmtDateTime(article.published_at) : ''}.</p> : (
+          {article.status === 'published' ? (
+            <div className='space-y-2'>
+              <p className='text-sm'>Published {article.published_at ? fmtDateTime(article.published_at) : ''}.</p>
+              {pub?.state === 'published' && <p className='text-sm'>Live for readers: <a className='underline underline-offset-4' href={`/read/a/${pub.slug}`} target='_blank' rel='noreferrer'>open the reader page</a>.</p>}
+              <p className='text-muted-foreground text-xs'>Reopening this article for changes does not change what readers see. Readers keep seeing the published copy until you approve the new version and publish the update, or take the piece down.</p>
+              {pub?.state === 'published' && (
+                <div className='flex flex-wrap gap-2'>
+                  <button type='button' className={btnSm} disabled={act.pending} onClick={async () => { if (await confirm({ title: 'Take this down?', body: 'It disappears from the reader site, search and recommendations straight away, and the article returns to “Needs changes”.', confirmLabel: 'Take it down' })) await run(async () => { await unpublish(pub.id, 'unpublish'); return (await import('@/lib/articles/api').then(m => m.getArticle(article.id))) ?? article }) }}>Take down</button>
+                  <button type='button' className={btnSm} disabled={act.pending} onClick={async () => { const why = window.prompt('Why is this being withdrawn? Readers will see this note at the same address.'); if (why && why.trim().length >= 5) await run(async () => { await unpublish(pub.id, 'retract', why.trim()); return (await import('@/lib/articles/api').then(m => m.getArticle(article.id))) ?? article }) }}>Withdraw with a note</button>
+                </div>
+              )}
+            </div>
+          ) : (
             <>
               <h3 className='text-sm font-semibold'>Before publishing</h3>
               {checklist.blockers.map((b, i) => <p key={i} className='text-destructive text-sm'>✕ {b}</p>)}
@@ -241,8 +220,8 @@ export function ReviewPanel({ article, claims, comments, reviews, versions, user
               {strict && <p className='text-destructive text-sm'>An administrator has set this workspace to publish only when no warnings are open. Resolve the warnings above first.</p>}
               <button type='button' className={btn} disabled={!checklist.ok || strict || act.pending} onClick={async () => {
                 if (checklist.warnings.length && !(await confirm({ title: 'Publish with open warnings?', body: <ul className='list-disc space-y-1 pl-5'>{checklist.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>, confirmLabel: 'Publish anyway' }))) return
-                await run(() => publishArticle(article))
-              }}>Publish</button>
+                setPublishing(true)
+              }}>{pub && pub.state !== 'unpublished' ? 'Publish update…' : 'Publish to readers…'}</button>
             </>
           )}
           <button type='button' className={btnSm} disabled={act.pending} onClick={() => run(async () => { const { moveStatus } = await import('@/lib/articles/api'); return moveStatus(article, 'revision') })}>Reopen for changes</button>
@@ -269,7 +248,7 @@ export function ReviewPanel({ article, claims, comments, reviews, versions, user
 
 /* ------------------------------------------------------------------ versions ------------------------------------------------------------------ */
 
-const REASON: Record<Version['reason'], string> = { manual: 'Saved by hand', status: 'Status change', before_claude: 'Before adding Claude’s text', before_restore: 'Before a restore', review: 'Sent for review' }
+const REASON: Record<Version['reason'], string> = { manual: 'Saved by hand', status: 'Status change', before_claude: 'Before an earlier assistant edit', before_restore: 'Before a restore', review: 'Sent for review' }
 
 export function VersionsPanel({ article, versions, onChanged, onRestored }: { article: Article; versions: Version[]; onChanged: () => void; onRestored: (a: Article) => void }) {
   const { name } = useTeam()

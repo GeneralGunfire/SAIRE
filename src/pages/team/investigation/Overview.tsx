@@ -237,7 +237,7 @@ export default function Overview() {
               type='button'
               className={btnGhost}
               onClick={async () => {
-                if (!(await confirm({ title: 'Archive this investigation?', body: 'It moves to the Archived list. All research, notes and Claude history are kept, and you can reopen it at any time.', confirmLabel: 'Archive' }))) return
+                if (!(await confirm({ title: 'Archive this investigation?', body: 'It moves to the Archived list. All research, notes are kept, and you can reopen it at any time.', confirmLabel: 'Archive' }))) return
                 await updateInvestigation(inv.id, { status: 'archived' }, 'Archived the investigation').catch(() => null)
                 reload()
               }}
@@ -255,7 +255,7 @@ export default function Overview() {
               className={btnDanger}
               disabled={del.pending}
               onClick={async () => {
-                if (!(await confirm({ title: 'Delete this investigation permanently?', body: 'Its questions, findings, notes, drafts and Claude conversations are deleted with it. Repository sources are not deleted. This cannot be undone. Archive it instead if you may need it again.' }))) return
+                if (!(await confirm({ title: 'Delete this investigation permanently?', body: 'Its questions, findings, notes, and drafts are deleted with it. Repository sources are not deleted. This cannot be undone. Archive it instead if you may need it again.' }))) return
                 const ok = await del.run(async () => (await deleteInvestigation(inv.id), true))
                 if (ok) navigate('/team/investigations', { replace: true })
               }}

@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
 import { useMe } from '@/lib/auth/auth'
 import { personName, teamDirectory } from '@/lib/research/investigations'
+import { teamAvatarMap, onAvatarChange } from '@/lib/avatars'
 import { cleanTags, type Person } from '@/lib/research/types'
 import { cn } from '@/lib/utils'
 
@@ -201,19 +202,23 @@ export function useConfirm() {
 
 /* ---------- people ---------- */
 
-const TeamCtx = createContext<{ people: Person[]; name: (id: string | null | undefined) => string } | null>(null)
+const TeamCtx = createContext<{ people: Person[]; name: (id: string | null | undefined) => string; avatar: (id: string | null | undefined) => string | null } | null>(null)
 
 /** Loads the team directory once, so any component can turn a user id into a name. */
 export function TeamProvider({ children }: { children: ReactNode }) {
   const me = useMe()
   const [people, setPeople] = useState<Person[]>([])
+  const [pics, setPics] = useState<Map<string, string>>(new Map())
   const loaded = useRef(false)
   useEffect(() => {
     if (loaded.current) return
     loaded.current = true
     teamDirectory().then(setPeople, () => setPeople([]))
+    const load = () => void teamAvatarMap().then(setPics, () => null)
+    load()
+    return onAvatarChange(load)
   }, [])
-  const value = useMemo(() => ({ people, name: (id: string | null | undefined) => (id ? personName(people, id, me.id) : 'Unknown') }), [people, me.id])
+  const value = useMemo(() => ({ people, name: (id: string | null | undefined) => (id ? personName(people, id, me.id) : 'Unknown'), avatar: (id: string | null | undefined) => (id ? pics.get(id) ?? null : null) }), [people, pics, me.id])
   return <TeamCtx.Provider value={value}>{children}</TeamCtx.Provider>
 }
 

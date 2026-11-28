@@ -5,10 +5,19 @@
 
 export type ImageRef = { kind: 'asset' | 'stock'; ref: string } // asset: a path in the private bucket; stock: a file shipped with the app
 export type Shadow = 'none' | 'soft' | 'strong'
-export type FontKey = 'sans' | 'serif' | 'mono'
+export type FontKey = 'sans' | 'public' | 'dm' | 'manrope' | 'work' | 'source' | 'figtree' | 'serif' | 'mono'
 
+const SANS_FALLBACK = "system-ui, -apple-system, 'Segoe UI', sans-serif"
+/** The typefaces a story can use. Everything after Inter is a clean, professional sans that sits close to it; they are
+ *  hosted with the site (see styles.css), so a reader sees the same letters you chose. */
 export const FONTS: Record<FontKey, { label: string; stack: string }> = {
-  sans: { label: 'Inter', stack: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" },
+  sans: { label: 'Inter', stack: `Inter, ${SANS_FALLBACK}` },
+  public: { label: 'Public Sans', stack: `'Public Sans', Inter, ${SANS_FALLBACK}` },
+  dm: { label: 'DM Sans', stack: `'DM Sans', Inter, ${SANS_FALLBACK}` },
+  manrope: { label: 'Manrope', stack: `Manrope, Inter, ${SANS_FALLBACK}` },
+  work: { label: 'Work Sans', stack: `'Work Sans', Inter, ${SANS_FALLBACK}` },
+  source: { label: 'Source Sans', stack: `'Source Sans 3', Inter, ${SANS_FALLBACK}` },
+  figtree: { label: 'Figtree', stack: `Figtree, Inter, ${SANS_FALLBACK}` },
   serif: { label: 'Serif', stack: "Georgia, 'Times New Roman', serif" },
   mono: { label: 'Mono', stack: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" },
 }
