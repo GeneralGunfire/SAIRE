@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 
+import { ActivityTimeline, AttentionStrip, Board, Continue, Figures, Pulse } from '@/components/team/dashboard/parts'
 import { RefreshButton } from '@/components/team/refresh-button'
-import { ActivityTimeline, Attention, Figure, JumpBack, Overview } from '@/components/team/dashboard/parts'
 import { SetupNotice } from '@/components/team/ui'
 import { Bar, Loading } from '@/components/ui/loading'
 import { SaDotMap } from '@/components/ui/sa-dot-map'
@@ -21,14 +21,8 @@ export default function DashboardPage() {
 
   return (
     <div data-wide className='space-y-14'>
-      <header className='flex flex-wrap items-end justify-between gap-x-8 gap-y-4'>
-        <div>
-          <p className='text-muted-foreground text-sm'>{longDate()}</p>
-          <h1 className='mt-1 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl'>
-            {greeting()}
-            {name ? `, ${name}` : ''}.
-          </h1>
-        </div>
+      <header className='flex flex-wrap items-center justify-between gap-x-8 gap-y-3'>
+        <p className='text-muted-foreground font-mono text-[11px] tracking-[0.18em] uppercase'>Team workspace · {longDate()}</p>
         <div className='flex items-center gap-5'>
           <RefreshButton onRefresh={reload} busy={loading && !!data} />
           <Link
@@ -53,46 +47,61 @@ export default function DashboardPage() {
       ) : data.setupNeeded ? (
         <SetupNotice />
       ) : (
-        <DashboardContent data={data} />
+        <DashboardContent data={data} name={name} />
       )}
     </div>
   )
 }
 
-export function DashboardContent({ data }: { data: DashboardData }) {
+/** The whole page from loaded data. Kept separate from fetching so it can be rendered and tested on its own. */
+export function DashboardContent({ data, name }: { data: DashboardData; name?: string | null }) {
   const open = data.investigations.filter(i => data.mine.has(i.id) && i.status !== 'archived' && i.status !== 'complete')
   const recent = data.investigations.filter(i => data.generatedAt - new Date(i.updated_at).getTime() < WEEK).length
+  const events = data.intensity.reduce((a, d) => a + d.count, 0)
+  const lead = open[0] ?? data.investigations.find(i => i.status !== 'archived') ?? null
 
-  const parts = [
+  const summary = [
     `${open.length} open investigation${open.length === 1 ? '' : 's'}`,
-    data.attention.length > 0 ? `${data.attention.length} need${data.attention.length === 1 ? 's' : ''} attention` : null,
-  ].filter(Boolean)
+    data.attention.length > 0 ? `${data.attention.length} need${data.attention.length === 1 ? 's' : ''} attention` : 'nothing outstanding',
+  ].join(', ')
 
   return (
     <>
-      <section aria-label='Summary' className='grid items-center gap-10 lg:grid-cols-12'>
+      <section aria-label='Briefing' className='grid items-center gap-x-10 gap-y-10 lg:grid-cols-12'>
         <div className='lg:col-span-7'>
-          <p className='text-muted-foreground max-w-lg text-lg leading-relaxed'>{parts.join('. ')}.</p>
-          <div className='mt-10 grid max-w-lg grid-cols-3 gap-6 border-t pt-8'>
-            <Figure value={open.length} label='Open' hint='you belong to' />
-            <Figure value={recent} label='Updated' hint='in the last 7 days' />
-            <Figure value={data.attention.length} label='To review' hint='missing the basics' />
+          <h1 className='text-5xl leading-[1.02] font-semibold tracking-[-0.04em] text-balance sm:text-6xl'>
+            {greeting()}
+            {name ? <>,<br />{name}</> : null}.
+          </h1>
+          <p className='text-muted-foreground mt-4 text-lg'>{summary[0].toUpperCase() + summary.slice(1)}.</p>
+          <div className='mt-10'>
+            <Continue inv={lead} members={lead ? (data.memberCounts[lead.id] ?? 0) : 0} now={data.generatedAt} />
           </div>
         </div>
         <div className='lg:col-span-5'>
-          <SaDotMap className='text-foreground mx-auto w-full max-w-sm' />
+          <SaDotMap className='text-foreground mx-auto w-full max-w-md' />
           <p className='text-muted-foreground mt-1 text-center text-[11px]'>Reference map. Investigations are not tied to locations yet.</p>
         </div>
       </section>
 
+      <Figures
+        items={[
+          { value: open.length, label: 'Open', hint: 'investigations you belong to' },
+          { value: recent, label: 'Updated', hint: 'in the last 7 days' },
+          { value: events, label: 'Events', hint: 'recorded in 28 days' },
+          { value: data.attention.length, label: 'To review', hint: 'missing the basics', accent: true },
+        ]}
+      />
+
+      <AttentionStrip items={data.attention} />
+      <Board investigations={data.investigations} mine={data.mine} memberCounts={data.memberCounts} now={data.generatedAt} />
+
       <div className='grid gap-x-16 gap-y-14 lg:grid-cols-12'>
-        <div className='space-y-14 lg:col-span-7'>
-          <JumpBack rows={(open.length ? open : data.investigations).slice(0, 5)} memberCounts={data.memberCounts} now={data.generatedAt} />
-          <ActivityTimeline items={data.activity} now={data.generatedAt} />
+        <div className='lg:col-span-4'>
+          <Pulse intensity={data.intensity} />
         </div>
-        <div className='space-y-14 lg:col-span-5'>
-          <Attention items={data.attention} />
-          <Overview investigations={data.investigations} intensity={data.intensity} />
+        <div className='lg:col-span-8'>
+          <ActivityTimeline items={data.activity} now={data.generatedAt} />
         </div>
       </div>
     </>
@@ -105,16 +114,18 @@ function DashboardSkeleton() {
       <span className='sr-only'>Loading…</span>
       <div className='grid gap-10 lg:grid-cols-12'>
         <div className='space-y-6 lg:col-span-7'>
-          <Bar className='h-5 w-80 max-w-full' />
-          <div className='grid max-w-lg grid-cols-3 gap-6 pt-8'>
-            {[0, 1, 2].map(i => (
-              <Bar key={i} step={i} className='h-16' />
-            ))}
-          </div>
+          <Bar className='h-14 w-96 max-w-full' />
+          <Bar step={1} className='h-5 w-60' />
+          <Bar step={2} className='mt-6 h-40' />
         </div>
-        <Bar className='h-64 lg:col-span-5' />
+        <Bar className='h-72 lg:col-span-5' />
       </div>
-      <Loading rows={4} />
+      <div className='grid grid-cols-4 gap-6'>
+        {[0, 1, 2, 3].map(i => (
+          <Bar key={i} step={i} className='h-20' />
+        ))}
+      </div>
+      <Loading variant='cards' rows={4} />
     </div>
   )
 }
