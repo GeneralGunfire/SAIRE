@@ -17,42 +17,52 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: InkBoard, rect: 
   ctx.restore()
 }
 
-function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, r: Rect, alpha: number) {
-  if (alpha <= 0 || s.pts.length === 0) return
+/** Each drawing's outline, remembered until the drawing changes or the picture is resized. */
+const shapes = new WeakMap<Stroke, { key: string; path: Path2D }>()
+
+function shapeOf(s: Stroke, r: Rect): Path2D | null {
+  const key = `${s.pts.length}|${r.x}|${r.y}|${r.w}|${r.h}`
+  const hit = shapes.get(s)
+  if (hit && hit.key === key) return hit.path
+  const path = new Path2D()
   const pts = s.pts.map(p => fromNorm(p, r))
-  const base = Math.max(r.w, 1)
-  ctx.globalAlpha = alpha * (s.tool === 'highlighter' ? 0.35 : 1)
-  ctx.strokeStyle = s.color
-  ctx.fillStyle = s.color
-  ctx.lineWidth = Math.max(2, base * (s.tool === 'highlighter' ? 0.018 : 0.004) * s.w)
-  ctx.beginPath()
   if (s.tool === 'pen' || s.tool === 'highlighter') {
-    ctx.moveTo(pts[0].x, pts[0].y)
-    if (pts.length === 1) ctx.lineTo(pts[0].x + 0.01, pts[0].y)
+    path.moveTo(pts[0].x, pts[0].y)
+    if (pts.length === 1) path.lineTo(pts[0].x + 0.01, pts[0].y)
     for (let i = 1; i < pts.length - 1; i++) {
       // Smooth the line through the midpoints of neighbouring samples.
-      ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2)
+      path.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2)
     }
-    if (pts.length > 1) ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y)
-    ctx.stroke()
+    if (pts.length > 1) path.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y)
   } else if (pts.length > 1) {
     const [a, b] = pts
     if (s.tool === 'box') {
-      ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
-      ctx.stroke()
+      path.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
     } else if (s.tool === 'circle') {
-      ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2 || 1, Math.abs(b.y - a.y) / 2 || 1, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      path.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2 || 1, Math.abs(b.y - a.y) / 2 || 1, 0, 0, Math.PI * 2)
     } else {
-      const [l, rr] = arrowBarbs(a, b, Math.max(12, base * 0.018))
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.moveTo(l.x, l.y)
-      ctx.lineTo(b.x, b.y)
-      ctx.lineTo(rr.x, rr.y)
-      ctx.stroke()
+      const [l, rr] = arrowBarbs(a, b, Math.max(12, Math.max(r.w, 1) * 0.018))
+      path.moveTo(a.x, a.y)
+      path.lineTo(b.x, b.y)
+      path.moveTo(l.x, l.y)
+      path.lineTo(b.x, b.y)
+      path.lineTo(rr.x, rr.y)
     }
+  } else {
+    return null
   }
+  shapes.set(s, { key, path })
+  return path
+}
+
+function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, r: Rect, alpha: number) {
+  if (alpha <= 0 || s.pts.length === 0) return
+  const path = shapeOf(s, r)
+  if (!path) return
+  ctx.globalAlpha = alpha * (s.tool === 'highlighter' ? 0.35 : 1)
+  ctx.strokeStyle = s.color
+  ctx.lineWidth = Math.max(2, Math.max(r.w, 1) * (s.tool === 'highlighter' ? 0.018 : 0.004) * s.w)
+  ctx.stroke(path)
   ctx.globalAlpha = 1
 }
 

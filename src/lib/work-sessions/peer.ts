@@ -268,15 +268,8 @@ export class PeerLink {
     this.remote = null
     if (this.other) this.other = { ...this.other, inst }
 
-    pc.ontrack = ({ streams, track, receiver }) => {
+    pc.ontrack = ({ streams, track }) => {
       if (this.pc !== pc) return
-      // Show frames as soon as they arrive instead of buffering for smoothness. This is a live conversation, so
-      // delay matters more than perfectly even playback. (Chrome: jitterBufferTarget / playoutDelayHint.)
-      try {
-        Object.assign(receiver, { jitterBufferTarget: 0, playoutDelayHint: 0 })
-      } catch {
-        /* not supported */
-      }
       this.remote = streams[0] ?? new MediaStream([track])
       this.emit()
     }
@@ -411,10 +404,13 @@ export class PeerLink {
 
   // ------------------------------------------------------------------ output
 
+  private last: Snapshot | null = null
+
+  /** Tell the page, but only when something it shows has actually changed (signalling chatter changes nothing). */
   private emit() {
     if (this.stopped) return
     const peer = this.other ? { id: this.other.id, name: this.other.name, sharing: this.other.sharing } : null
-    this.onChange({
+    const next: Snapshot = {
       status: deriveStatus({ channel: this.channel, peerPresent: !!this.other, ice: this.ice, everConnected: this.everConnected }),
       peer,
       remote: this.remote,
@@ -423,6 +419,24 @@ export class PeerLink {
       localSurface: this.local?.getVideoTracks()[0]?.getSettings().displaySurface ?? null,
       dataOpen: this.inkCh?.readyState === 'open',
       error: this.error,
-    })
+    }
+    const p = this.last
+    if (
+      p &&
+      p.status === next.status &&
+      p.remote === next.remote &&
+      p.sharing === next.sharing &&
+      p.local === next.local &&
+      p.localSurface === next.localSurface &&
+      p.dataOpen === next.dataOpen &&
+      p.error === next.error &&
+      p.peer?.id === next.peer?.id &&
+      p.peer?.name === next.peer?.name &&
+      p.peer?.sharing === next.peer?.sharing
+    ) {
+      return
+    }
+    this.last = next
+    this.onChange(next)
   }
 }

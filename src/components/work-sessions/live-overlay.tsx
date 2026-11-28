@@ -46,7 +46,13 @@ export function LiveOverlay() {
     return () => window.removeEventListener('keydown', onKey)
   }, [board, session, annotating])
 
-  if (!session || !board || !snap.sharing) return null
+  // Starting a share always begins with drawing off, so the page underneath keeps working until you choose.
+  const sharing = snap.sharing
+  useEffect(() => {
+    if (sharing) annotate.reset()
+  }, [sharing])
+
+  if (!session || !board || !sharing) return null
 
   const onTab = snap.localSurface === 'browser'
 
