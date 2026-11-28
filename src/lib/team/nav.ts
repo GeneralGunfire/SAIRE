@@ -2,6 +2,7 @@ import {
   BarChart3,
   FolderSearch,
   LayoutDashboard,
+  MonitorUp,
   NotebookPen,
   PenLine,
   Search,
@@ -33,6 +34,7 @@ export const teamNav: NavGroup[] = [
   {
     title: 'Workspace',
     items: [
+      { label: 'Work Sessions', href: '/team/work-sessions', icon: MonitorUp },
       { label: 'Settings', href: '/team/settings', icon: Settings }
     ]
   }

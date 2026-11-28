@@ -17,6 +17,8 @@ const InvestigationNew = lazy(() => import('./pages/team/InvestigationNew'))
 const Investigation = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationLayout })))
 const Overview = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationOverview })))
 const Module = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationModule })))
+const WorkSessions = lazy(() => import('./pages/team/WorkSessions'))
+const WorkSession = lazy(() => import('./pages/team/WorkSession'))
 const Settings = lazy(() => import('./pages/team/Misc').then(m => ({ default: m.SettingsPage })))
 const Section = lazy(() => import('./pages/team/Misc').then(m => ({ default: m.SectionPage })))
 
@@ -53,6 +55,8 @@ export default function App() {
             <Route index element={<Overview />} />
             <Route path=':module' element={<Module />} />
           </Route>
+          <Route path='work-sessions' element={<WorkSessions />} />
+          <Route path='work-sessions/:id' element={<WorkSession />} />
           <Route path='settings' element={<Settings />} />
           <Route path='collaboration' element={<Navigate to='/team' replace />} />
           <Route path=':section' element={<Section />} />
