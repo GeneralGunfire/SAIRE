@@ -65,10 +65,11 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
 
   useEffect(() => board?.subscribe(rerender), [board])
 
-  // Sharing your own tab would mirror the picture back into itself, so start with the preview off in that case.
+  // The preview shows your own shared screen inside this page. If that screen includes this page (a whole-screen
+  // share, or this tab) the picture repeats forever, so it always starts off and is the sharer's choice.
   useEffect(() => {
-    if (snap.sharing) setPreview(snap.localSurface !== 'browser')
-  }, [snap.sharing, snap.localSurface])
+    if (snap.sharing) setPreview(false)
+  }, [snap.sharing])
 
   const theirs = !!snap.peer?.sharing && !!snap.remote
   const mine = snap.sharing && preview && !!snap.local
@@ -211,8 +212,14 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           {shareError ?? endError ?? snap.error}
         </p>
       )}
-      {snap.sharing && snap.localSurface === 'browser' && (
-        <p className='text-muted-foreground mt-3 text-sm'>You are sharing a browser tab. The preview starts hidden so it does not mirror itself. You can still draw on what they see by turning the preview on.</p>
+      {snap.sharing && (
+        <p className='text-muted-foreground mt-3 text-sm'>
+          {preview
+            ? snap.localSurface === 'monitor' || snap.localSurface === 'browser'
+              ? 'Preview on. Because you are sharing a screen or tab that contains this page, the picture will repeat inside itself. That is normal. Turn the preview off when you are done drawing.'
+              : 'Preview on. Draw on it and the other person sees it.'
+            : `Preview is off, so ${hasPeer ? peerName : 'the other person'} is not shown pointing here. Turn it on to see their pointer and drawings, or to draw on your own screen.`}
+        </p>
       )}
 
       {isOwner && showInvite && (
