@@ -20,6 +20,7 @@ export type Msg =
   | { t: 'x'; id: string }
   | { t: 'clear' }
   | { t: 'perm'; allow: boolean }
+  | { t: 'baked'; on: boolean }
 
 export type Stroke = { id: string; owner: string; tool: DrawTool; color: string; keep: boolean; pts: Pt[]; endedAt: number | null }
 export type Pointer = { x: number; y: number; at: number }
@@ -42,6 +43,11 @@ export class InkBoard {
   allow = true
   sharerId: string | null = null
   otherId: string | null = null
+  /**
+   * True while the sharer is sharing their own tab with the drawing overlay on their page. Their drawings are
+   * then already part of the video, so the viewer must not draw them a second time.
+   */
+  baked = false
 
   private pending = new Map<string, Pt[]>()
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -119,6 +125,12 @@ export class InkBoard {
           this.changed()
         }
         break
+      case 'baked':
+        if (from === this.sharerId || (this.sharerId === null && from !== this.meId)) {
+          this.baked = !!m.on
+          this.changed()
+        }
+        break
     }
   }
 
@@ -193,9 +205,19 @@ export class InkBoard {
     this.changed()
   }
 
-  /** Tell a newly connected partner the current rule. */
+  /** Sharer only: say whether my drawings are already inside the video I share. */
+  setBaked(on: boolean) {
+    if (this.sharerId !== this.meId || this.baked === on) return
+    this.baked = on
+    this.send({ t: 'baked', on }, false)
+    this.changed()
+  }
+
+  /** Tell a newly connected partner the current rules. */
   announce() {
-    if (this.sharerId === this.meId) this.send({ t: 'perm', allow: this.allow }, false)
+    if (this.sharerId !== this.meId) return
+    this.send({ t: 'perm', allow: this.allow }, false)
+    this.send({ t: 'baked', on: this.baked }, false)
   }
 
   /** Called every frame by the renderer. */

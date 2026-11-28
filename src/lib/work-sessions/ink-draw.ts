@@ -7,7 +7,9 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: InkBoard, rect: 
   ctx.scale(dpr, dpr)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  for (const s of board.strokes.values()) drawStroke(ctx, s, rect, strokeAlpha(s, now))
+  // The sharer's own drawings are already in the video when their overlay is on; do not draw them twice.
+  const skip = board.baked && board.sharerId !== null && board.sharerId !== board.meId ? board.sharerId : null
+  for (const s of board.strokes.values()) if (s.owner !== skip) drawStroke(ctx, s, rect, strokeAlpha(s, now))
   for (const [owner, p] of board.pointers) {
     const age = now - p.at
     drawPointer(ctx, fromNorm(p, rect), colorFor(board.meId, owner, board.otherId), board.names.get(owner) ?? 'Team member', age > 1500 ? Math.max(0, 1 - (age - 1500) / 1000) : 1)

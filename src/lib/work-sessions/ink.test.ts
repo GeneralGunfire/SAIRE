@@ -86,6 +86,25 @@ describe('InkBoard', () => {
     expect(a.strokes.has(id2)).toBe(false)
   })
 
+  it('tells the viewer when the sharer’s drawings are already in the video', () => {
+    const { a, b } = pair()
+    a.setBaked(true)
+    expect(b.baked).toBe(true)
+    b.setBaked(false) // only the sharer can say this
+    expect(a.baked).toBe(true)
+    a.setBaked(false)
+    expect(b.baked).toBe(false)
+  })
+
+  it('announces both rules to a partner who connects later', () => {
+    const { a, b } = pair()
+    a.allow = false
+    a.baked = true
+    a.announce()
+    expect(b.allow).toBe(false)
+    expect(b.baked).toBe(true)
+  })
+
   it('only the sharer can change the rule', () => {
     const { a, b } = pair()
     b.setAllow(false)

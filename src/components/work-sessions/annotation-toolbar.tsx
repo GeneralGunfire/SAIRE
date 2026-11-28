@@ -26,12 +26,14 @@ type Props = {
   /** Sharer only: let the other person draw. */
   allow?: boolean
   onAllow?: (a: boolean) => void
+  /** Positioning. Defaults to the foot of the picture it sits on. */
+  className?: string
 }
 
 /** Small floating toolbar at the foot of the picture. Point is the default, so nothing is drawn by accident. */
-export function AnnotationToolbar({ tool, onTool, keep, onKeep, onUndo, onClear, canDraw, allow, onAllow }: Props) {
+export function AnnotationToolbar({ tool, onTool, keep, onKeep, onUndo, onClear, canDraw, allow, onAllow, className }: Props) {
   return (
-    <div role='toolbar' aria-label='Pointer and drawing tools' className='bg-background/95 absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border p-1 shadow-sm'>
+    <div role='toolbar' aria-label='Pointer and drawing tools' className={cn('bg-background/95 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm', className ?? 'absolute bottom-3 left-1/2 -translate-x-1/2')}>
       {TOOLS.map(({ tool: t, label, key, icon: Icon }) => {
         const off = t !== 'point' && !canDraw
         return (

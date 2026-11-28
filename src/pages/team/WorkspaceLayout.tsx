@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { CommandPalette } from '@/components/team/command-palette'
 import { WorkspaceNav } from '@/components/team/workspace-nav'
 import { RouteLoading } from '@/components/ui/loading'
+import { LiveOverlay } from '@/components/work-sessions/live-overlay'
 import { SessionBar } from '@/components/work-sessions/session-bar'
 import { RequireTeam, useMe } from '@/lib/auth/auth'
 import { ActiveSessionProvider } from '@/lib/work-sessions/active'
@@ -66,6 +67,7 @@ function Frame() {
         </div>
       </main>
       <CommandPalette open={searching} onClose={() => setSearching(false)} />
+      <LiveOverlay />
     </div>
   )
 }

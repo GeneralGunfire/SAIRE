@@ -11,10 +11,43 @@ const POINTER_MS = 33
  * mouse, pen or finger into pointer positions (Point tool) or strokes (every other tool).
  * Positions are shared as fractions of the picture itself, so they line up whatever size each screen is.
  */
-export function AnnotationLayer({ board, video, tool, keep }: { board: InkBoard; video: HTMLVideoElement | null; tool: Tool; keep: boolean }) {
+export function AnnotationLayer({
+  board,
+  video,
+  tool,
+  keep,
+  fixed = false,
+}: {
+  board: InkBoard
+  video: HTMLVideoElement | null
+  tool: Tool
+  keep: boolean
+  /** Cover the whole browser window (the sharer's real page) instead of a video. Clicks pass through unless a drawing tool is active. */
+  fixed?: boolean
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<string | null>(null)
   const lastSent = useRef(0)
+  const canDraw = tool !== 'point' && board.canDraw()
+
+  // Over the live page the canvas lets clicks through while pointing, so the page stays usable. The pointer
+  // position is then read from the window instead.
+  useEffect(() => {
+    if (!fixed || canDraw) return
+    const move = (e: PointerEvent) => {
+      const now = performance.now()
+      if (now - lastSent.current < POINTER_MS) return
+      lastSent.current = now
+      board.movePointer({ x: Math.min(1, Math.max(0, e.clientX / window.innerWidth)), y: Math.min(1, Math.max(0, e.clientY / window.innerHeight)) })
+    }
+    const leave = () => board.movePointer(null)
+    window.addEventListener('pointermove', move)
+    document.documentElement.addEventListener('pointerleave', leave)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      document.documentElement.removeEventListener('pointerleave', leave)
+    }
+  }, [board, fixed, canDraw])
 
   // One frame loop: size the canvas, drop faded drawings, paint.
   useEffect(() => {
@@ -72,13 +105,12 @@ export function AnnotationLayer({ board, video, tool, keep }: { board: InkBoard;
     drawing.current = null
   }
 
-  const canDraw = tool !== 'point' && board.canDraw()
   return (
     <canvas
       ref={canvas}
       aria-hidden
-      className='absolute inset-0 size-full touch-none'
-      style={{ cursor: canDraw ? 'crosshair' : 'default' }}
+      className={fixed ? 'fixed inset-0 z-[60] size-full touch-none' : 'absolute inset-0 size-full touch-none'}
+      style={{ cursor: canDraw ? 'crosshair' : 'default', pointerEvents: fixed && !canDraw ? 'none' : 'auto' }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={finish}

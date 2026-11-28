@@ -130,19 +130,22 @@ export class PeerLink {
 
   // ------------------------------------------------------------------ sharing
 
-  async shareScreen(): Promise<ShareResult> {
+  /**
+   * 'tab'   share this SAIRE tab. Chrome offers it first. Drawing then appears on the sharer's real pages and in the video.
+   * 'other' pick any other window or screen (this tab is left out of the list).
+   */
+  async shareScreen(mode: 'tab' | 'other' = 'tab'): Promise<ShareResult> {
     if (this.local) return { ok: true }
     if (!navigator.mediaDevices?.getDisplayMedia) return { ok: false, reason: 'unsupported' }
     let stream: MediaStream
     try {
-      // The display only. audio:false and no camera/microphone call anywhere. The extra options are Chrome's:
-      // exclude this tab (avoids the hall of mirrors) and allow "share this tab instead" while sharing.
+      // The display only. audio:false and no camera/microphone call anywhere. The extra options are Chrome's.
       stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: SCREEN_QUALITY.maxFramerate, max: 30 } },
         audio: false,
-        selfBrowserSurface: 'exclude',
-        surfaceSwitching: 'include',
-        monitorTypeSurfaces: 'include',
+        ...(mode === 'tab'
+          ? { preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' }
+          : { selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include' }),
       } as unknown as DisplayMediaStreamOptions)
     } catch (e) {
       const name = (e as DOMException)?.name
