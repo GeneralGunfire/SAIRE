@@ -3,6 +3,8 @@ import { needsSetup, type Investigation } from '@/lib/team/queries'
 
 export type MemberRow = { investigation_id: string; user_id: string; role: string; added_at: string }
 
+export type ActivityLabel = 'Created' | 'Updated' | 'Member'
+
 export type ActivityItem = {
   key: string
   at: string
@@ -11,11 +13,29 @@ export type ActivityItem = {
   href: string
   context: string
   kind: 'investigation' | 'member'
+  /** Short type used by the charts and the list: Created, Updated or Member. */
+  label: ActivityLabel
 }
 
-export type DayCount = { day: string; count: number }
-
 export type AttentionItem = { key: string; title: string; reason: string; href: string; action: string }
+
+export type Calendar = {
+  /** Twelve weeks, Monday-first, oldest first. */
+  weeks: { start: string; n: number }[]
+  /** Five weeks of days (35 cells) ending on the current week, so the grid is Monday to Sunday. */
+  days: { k: string; n: number; future: boolean }[]
+  thisWeek: number
+  lastWeek: number
+  /** Events recorded across the 35-day grid. */
+  month: number
+}
+
+export type Mix = {
+  /** Events in the last 30 days, by type and by who (where known), most first. */
+  types: [ActivityLabel, number][]
+  people: [string, number][]
+  recent: number
+}
 
 export type DashboardData = {
   setupNeeded: boolean
@@ -25,8 +45,8 @@ export type DashboardData = {
   mine: Set<string>
   memberCounts: Record<string, number>
   activity: ActivityItem[]
-  /** Recorded events per day for the last 28 days, oldest first. Derived from the same real timestamps as the feed. */
-  intensity: DayCount[]
+  calendar: Calendar
+  mix: Mix
   /** Time (ms) the data was read, so relative groupings are stable within a render. */
   generatedAt: number
   attention: AttentionItem[]
@@ -34,15 +54,16 @@ export type DashboardData = {
 
 const INV_COLUMNS = 'id, title, summary, objectives, status, created_at, updated_at'
 const MINUTE = 60_000
+const DAY = 86_400_000
 const TZ = 'Africa/Johannesburg'
 
 /**
  * One round of two parallel reads (investigations, memberships) under the signed-in user's RLS.
  * Everything else on the dashboard is derived from those rows, so there are no duplicate requests.
  *
- * There is no activity-event table yet. The feed is built from timestamps the platform genuinely records
- * (created/updated, member added). Actors are only known where a user id is stored, and other people's names
- * are not readable under profile RLS, so they are shown as "A team member".
+ * There is no activity-event table yet. The feed and charts are built from timestamps the platform genuinely
+ * records (created/updated, member added). Actors are only known where a user id is stored, and other people's
+ * names are not readable under profile RLS, so they are shown as "A team member".
  */
 export async function getDashboardData(meId: string): Promise<DashboardData> {
   const supabase = createClient()
@@ -62,6 +83,7 @@ export async function getDashboardData(meId: string): Promise<DashboardData> {
   const memberCounts: Record<string, number> = {}
   for (const m of members) memberCounts[m.investigation_id] = (memberCounts[m.investigation_id] ?? 0) + 1
 
+  const now = Date.now()
   const events = buildActivity(meId, investigations, members)
   return {
     setupNeeded,
@@ -69,9 +91,10 @@ export async function getDashboardData(meId: string): Promise<DashboardData> {
     investigations,
     mine,
     memberCounts,
-    activity: events.slice(0, 12),
-    intensity: dayCounts(events),
-    generatedAt: Date.now(),
+    activity: events.slice(0, 6),
+    calendar: buildCalendar(events, now),
+    mix: buildMix(events, now),
+    generatedAt: now,
     attention: buildAttention(investigations, mine),
   }
 }
@@ -86,10 +109,10 @@ export function buildActivity(meId: string, investigations: Investigation[], mem
   const items: ActivityItem[] = []
   for (const i of investigations) {
     const href = `/team/investigations/${i.id}`
-    items.push({ key: `inv-c-${i.id}`, at: i.created_at, text: 'created the investigation', actor: actorName(meId, lead.get(i.id)), href, context: i.title, kind: 'investigation' })
+    items.push({ key: `inv-c-${i.id}`, at: i.created_at, text: 'created the investigation', actor: actorName(meId, lead.get(i.id)), href, context: i.title, kind: 'investigation', label: 'Created' })
     // updated_at is bumped on every edit; only report it when it is clearly later than creation.
     if (new Date(i.updated_at).getTime() - new Date(i.created_at).getTime() > MINUTE) {
-      items.push({ key: `inv-u-${i.id}`, at: i.updated_at, text: 'Investigation updated', actor: null, href, context: i.title, kind: 'investigation' })
+      items.push({ key: `inv-u-${i.id}`, at: i.updated_at, text: 'Investigation updated', actor: null, href, context: i.title, kind: 'investigation', label: 'Updated' })
     }
   }
   for (const m of members) {
@@ -103,20 +126,45 @@ export function buildActivity(meId: string, investigations: Investigation[], mem
       href: `/team/investigations/${inv.id}`,
       context: inv.title,
       kind: 'member',
+      label: 'Member',
     })
   }
   return items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 }
 
-const dayKey = (d: Date | string | number) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d)) // YYYY-MM-DD
+/* ---------- day arithmetic on YYYY-MM-DD keys, in Johannesburg time ---------- */
 
-export function dayCounts(events: ActivityItem[], days = 28, now = Date.now()): DayCount[] {
-  const counts = new Map<string, number>()
-  for (const e of events) counts.set(dayKey(e.at), (counts.get(dayKey(e.at)) ?? 0) + 1)
-  return Array.from({ length: days }, (_, i) => {
-    const day = dayKey(now - (days - 1 - i) * 86_400_000)
-    return { day, count: counts.get(day) ?? 0 }
+export const dayKey = (d: Date | string | number) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d))
+const asUtc = (k: string) => new Date(`${k}T12:00:00Z`)
+export const addDays = (k: string, n: number) => dayKey(new Date(asUtc(k).getTime() + n * DAY))
+/** Monday of the week containing `k`. */
+export const startOfWeek = (k: string) => addDays(k, -((asUtc(k).getUTCDay() + 6) % 7))
+
+export function buildCalendar(events: ActivityItem[], now = Date.now()): Calendar {
+  const today = dayKey(now)
+  const perDay = new Map<string, number>()
+  for (const e of events) perDay.set(dayKey(e.at), (perDay.get(dayKey(e.at)) ?? 0) + 1)
+  const sum = (from: string, days: number) => Array.from({ length: days }, (_, d) => perDay.get(addDays(from, d)) ?? 0).reduce((a, b) => a + b, 0)
+
+  const first = addDays(startOfWeek(today), -77)
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const start = addDays(first, i * 7)
+    return { start, n: sum(start, 7) }
   })
+  const gridStart = addDays(startOfWeek(today), -28)
+  const days = Array.from({ length: 35 }, (_, i) => {
+    const k = addDays(gridStart, i)
+    return { k, n: perDay.get(k) ?? 0, future: k > today }
+  })
+  return { weeks, days, thisWeek: weeks[11].n, lastWeek: weeks[10].n, month: days.reduce((a, d) => a + d.n, 0) }
+}
+
+export function buildMix(events: ActivityItem[], now = Date.now()): Mix {
+  const cut = addDays(dayKey(now), -29)
+  const recent = events.filter(e => dayKey(e.at) >= cut)
+  const tally = <K extends string>(f: (e: ActivityItem) => K) =>
+    Object.entries(recent.reduce<Record<string, number>>((a, e) => ((a[f(e)] = (a[f(e)] ?? 0) + 1), a), {})).sort((a, b) => b[1] - a[1]) as [K, number][]
+  return { types: tally(e => e.label), people: tally(e => e.actor ?? 'Not recorded'), recent: recent.length }
 }
 
 /** Investigations the user belongs to that are still open but missing the basics. */
@@ -128,12 +176,12 @@ export function buildAttention(investigations: Investigation[], mine: Set<string
     out.push({
       key: `inc-${i.id}`,
       title: i.title,
-      reason: `${i.status === 'draft' ? 'Draft' : 'Active'} investigation without ${missing.join(' or ')}.`,
+      reason: `${i.status === 'draft' ? 'Draft' : 'Active'}, no ${missing.join(' or ')}`,
       href: `/team/investigations/${i.id}`,
       action: 'Open investigation',
     })
   }
-  return out.slice(0, 6)
+  return out
 }
 
 export function greeting(now = new Date()) {
@@ -142,7 +190,9 @@ export function greeting(now = new Date()) {
 }
 
 export const longDate = (now = new Date()) =>
-  new Intl.DateTimeFormat('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(now)
+  new Intl.DateTimeFormat('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(now)
+
+export const shortDay = (k: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: TZ }).format(asUtc(k))
 
 export function relativeTime(iso: string, now = Date.now()) {
   const diff = now - new Date(iso).getTime()
@@ -152,6 +202,6 @@ export function relativeTime(iso: string, now = Date.now()) {
   const h = Math.floor(m / 60)
   if (h < 24) return `${h} h ago`
   const d = Math.floor(h / 24)
-  if (d < 7) return `${d} day${d === 1 ? '' : 's'} ago`
+  if (d < 7) return `${d} d ago`
   return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ })
 }

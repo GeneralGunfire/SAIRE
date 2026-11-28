@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildActivity, buildAttention, dayCounts, relativeTime, type MemberRow } from './dashboard'
+import { addDays, buildActivity, buildAttention, buildCalendar, buildMix, relativeTime, startOfWeek, type MemberRow } from './dashboard'
 import type { Investigation } from './queries'
 
 const inv = (id: string, over: Partial<Investigation> = {}): Investigation => ({
@@ -14,7 +14,7 @@ const inv = (id: string, over: Partial<Investigation> = {}): Investigation => ({
   ...over,
 })
 
-const NOW = new Date('2026-11-28T10:00:00Z').getTime()
+const NOW = new Date('2026-11-28T10:00:00Z').getTime() // a Saturday
 
 describe('buildActivity', () => {
   it('records creation with the lead as actor, newest first', () => {
@@ -27,6 +27,7 @@ describe('buildActivity', () => {
     expect(items.map(i => i.key)).toEqual(['inv-c-b', 'inv-c-a'])
     expect(items[0].actor).toBe('A team member')
     expect(items[1].actor).toBe('You')
+    expect(items[0].label).toBe('Created')
   })
 
   it('only reports an update when it is clearly after creation', () => {
@@ -43,18 +44,52 @@ describe('buildActivity', () => {
       { investigation_id: 'a', user_id: 'other', role: 'member', added_at: '2026-11-02T08:00:00Z' },
     ]
     const items = buildActivity('me', [inv('a')], members)
-    expect(items.find(i => i.kind === 'member')?.text).toBe('was added to the investigation')
+    const joined = items.find(i => i.kind === 'member')
+    expect(joined?.text).toBe('was added to the investigation')
+    expect(joined?.label).toBe('Member')
   })
 })
 
-describe('dayCounts', () => {
-  it('returns 28 days, oldest first, counting events on their day', () => {
-    const events = buildActivity('me', [inv('a', { created_at: '2026-11-28T06:00:00Z', updated_at: '2026-11-28T06:00:00Z' })], [])
-    const days = dayCounts(events, 28, NOW)
-    expect(days).toHaveLength(28)
-    expect(days[27].day).toBe('2026-11-28')
-    expect(days[27].count).toBe(1)
-    expect(days[0].count).toBe(0)
+describe('day arithmetic', () => {
+  it('finds the Monday of a week', () => {
+    expect(startOfWeek('2026-11-28')).toBe('2026-11-23') // Saturday -> Monday
+    expect(startOfWeek('2026-11-23')).toBe('2026-11-23')
+    expect(startOfWeek('2026-11-29')).toBe('2026-11-23') // Sunday belongs to the week before the next Monday
+  })
+  it('adds days across a month end', () => expect(addDays('2026-11-30', 2)).toBe('2026-12-02'))
+})
+
+describe('buildCalendar', () => {
+  const events = buildActivity('me', [inv('a', { created_at: '2026-11-28T06:00:00Z', updated_at: '2026-11-28T06:00:00Z' }), inv('b', { created_at: '2026-11-18T06:00:00Z', updated_at: '2026-11-18T06:00:00Z' })], [])
+  const cal = buildCalendar(events, NOW)
+
+  it('has twelve Monday-first weeks and a 35-day grid', () => {
+    expect(cal.weeks).toHaveLength(12)
+    expect(cal.days).toHaveLength(35)
+    expect(cal.weeks[11].start).toBe('2026-11-23')
+    expect(cal.days[0].k).toBe('2026-10-26')
+    expect(cal.days[34].k).toBe('2026-11-29')
+  })
+  it('counts events into this week and last week', () => {
+    expect(cal.thisWeek).toBe(1)
+    expect(cal.lastWeek).toBe(1)
+    expect(cal.month).toBe(2)
+  })
+  it('marks days after today as future', () => {
+    expect(cal.days[34].future).toBe(true)
+    expect(cal.days[33].future).toBe(false)
+  })
+})
+
+describe('buildMix', () => {
+  it('splits the last 30 days by type and by who', () => {
+    const investigations = [inv('a', { created_at: '2026-11-20T06:00:00Z', updated_at: '2026-11-25T06:00:00Z' }), inv('old', { created_at: '2026-06-01T06:00:00Z', updated_at: '2026-06-01T06:00:00Z' })]
+    const members: MemberRow[] = [{ investigation_id: 'a', user_id: 'me', role: 'lead', added_at: '2026-11-20T06:00:00Z' }]
+    const mix = buildMix(buildActivity('me', investigations, members), NOW)
+    expect(mix.recent).toBe(2)
+    expect(mix.types.map(t => t[0]).sort()).toEqual(['Created', 'Updated'])
+    expect(mix.people.find(p => p[0] === 'You')?.[1]).toBe(1)
+    expect(mix.people.find(p => p[0] === 'Not recorded')?.[1]).toBe(1)
   })
 })
 
@@ -78,6 +113,6 @@ describe('relativeTime', () => {
     expect(relativeTime('2026-11-28T09:59:30Z', NOW)).toBe('just now')
     expect(relativeTime('2026-11-28T09:15:00Z', NOW)).toBe('45 min ago')
     expect(relativeTime('2026-11-28T05:00:00Z', NOW)).toBe('5 h ago')
-    expect(relativeTime('2026-11-27T09:00:00Z', NOW)).toBe('1 day ago')
+    expect(relativeTime('2026-11-27T09:00:00Z', NOW)).toBe('1 d ago')
   })
 })

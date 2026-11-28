@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
 
-import { ActivityTimeline, AttentionStrip, Board, Continue, Figures, Pulse } from '@/components/team/dashboard/parts'
+import { AttentionList, ContinueArticle, HeatGrid, JumpTo, Last30, LatestActivity, Mod, Stat, StatusMix, WeeklyChart } from '@/components/team/dashboard/modules'
 import { RefreshButton } from '@/components/team/refresh-button'
 import { SetupNotice } from '@/components/team/ui'
-import { Bar, Loading } from '@/components/ui/loading'
-import { SaDotMap } from '@/components/ui/sa-dot-map'
+import { WaveBand } from '@/components/ui/charts'
+import { Bar } from '@/components/ui/loading'
 import { useMe } from '@/lib/auth/auth'
-import { getDashboardData, greeting, longDate, type DashboardData } from '@/lib/team/dashboard'
+import { dayKey, getDashboardData, greeting, longDate, type DashboardData } from '@/lib/team/dashboard'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
 
@@ -20,112 +19,132 @@ export default function DashboardPage() {
   const name = me.display_name ?? me.username
 
   return (
-    <div data-wide className='space-y-14'>
-      <header className='flex flex-wrap items-center justify-between gap-x-8 gap-y-3'>
-        <p className='text-muted-foreground font-mono text-[11px] tracking-[0.18em] uppercase'>Team workspace · {longDate()}</p>
-        <div className='flex items-center gap-5'>
+    <div data-wide className='pb-4'>
+      <header className='flex flex-wrap items-end justify-between gap-x-6 gap-y-4'>
+        <div>
+          <p className='text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase'>{longDate()}</p>
+          <h1 className='text-foreground mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl'>
+            {greeting()}
+            {name ? `, ${name}` : ''}.
+          </h1>
+          <p className='text-muted-foreground mt-1 text-sm'>Examining the issues that shape South Africa.</p>
+        </div>
+        <div className='flex flex-wrap items-center gap-3'>
           <RefreshButton onRefresh={reload} busy={loading && !!data} />
-          <Link
-            to='/team/investigations/new'
-            className='bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors'
-          >
-            <Plus className='size-4' aria-hidden='true' />
-            New investigation
-          </Link>
+          <nav className='flex flex-wrap gap-1.5' aria-label='Quick links'>
+            {[
+              ['Investigations', '/team/investigations'],
+              ['Work Sessions', '/team/work-sessions'],
+            ].map(([t, to]) => (
+              <Link key={to} to={to} className='border-border text-muted-foreground hover:bg-secondary hover:text-foreground inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors'>
+                {t}
+              </Link>
+            ))}
+            <Link to='/team/investigations/new' className='bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-8 items-center rounded-md px-3 text-xs font-medium transition-colors'>
+              New investigation
+            </Link>
+          </nav>
         </div>
       </header>
 
-      {loading && !data ? (
-        <DashboardSkeleton />
-      ) : error || !data || data.failed ? (
-        <div role='alert' className='flex flex-wrap items-center gap-4 border-l-2 border-current py-1 pl-4 text-sm'>
-          <p>The dashboard could not be loaded.</p>
+      <div className='mt-2 overflow-hidden' aria-hidden='true'>
+        <WaveBand drift tone='navy' />
+      </div>
+
+      {error || data?.failed ? (
+        <div role='alert' className='text-destructive mt-8 flex flex-wrap items-center gap-4 text-sm'>
+          <p>Could not load the dashboard.</p>
           <button type='button' onClick={reload} className='underline underline-offset-4'>
             Try again
           </button>
         </div>
-      ) : data.setupNeeded ? (
-        <SetupNotice />
+      ) : data?.setupNeeded ? (
+        <div className='mt-8'>
+          <SetupNotice />
+        </div>
+      ) : !data ? (
+        <Skeleton />
       ) : (
-        <DashboardContent data={data} name={name} />
+        <Content data={data} />
       )}
     </div>
   )
 }
 
-/** The whole page from loaded data. Kept separate from fetching so it can be rendered and tested on its own. */
-export function DashboardContent({ data, name }: { data: DashboardData; name?: string | null }) {
-  const open = data.investigations.filter(i => data.mine.has(i.id) && i.status !== 'archived' && i.status !== 'complete')
-  const recent = data.investigations.filter(i => data.generatedAt - new Date(i.updated_at).getTime() < WEEK).length
-  const events = data.intensity.reduce((a, d) => a + d.count, 0)
+function Content({ data }: { data: DashboardData }) {
+  const inMine = data.investigations.filter(i => data.mine.has(i.id))
+  const open = inMine.filter(i => i.status !== 'archived' && i.status !== 'complete')
   const lead = open[0] ?? data.investigations.find(i => i.status !== 'archived') ?? null
-
-  const summary = [
-    `${open.length} open investigation${open.length === 1 ? '' : 's'}`,
-    data.attention.length > 0 ? `${data.attention.length} need${data.attention.length === 1 ? 's' : ''} attention` : 'nothing outstanding',
-  ].join(', ')
+  const updated = data.investigations.filter(i => data.generatedAt - new Date(i.updated_at).getTime() < WEEK).length
+  const total = data.investigations.length
+  const active = data.investigations.filter(i => i.status === 'active').length
+  const today = dayKey(data.generatedAt)
 
   return (
     <>
-      <section aria-label='Briefing' className='grid items-center gap-x-10 gap-y-10 lg:grid-cols-12'>
-        <div className='lg:col-span-7'>
-          <h1 className='text-5xl leading-[1.02] font-semibold tracking-[-0.04em] text-balance sm:text-6xl'>
-            {greeting()}
-            {name ? <>,<br />{name}</> : null}.
-          </h1>
-          <p className='text-muted-foreground mt-4 text-lg'>{summary[0].toUpperCase() + summary.slice(1)}.</p>
-          <div className='mt-10'>
-            <Continue inv={lead} members={lead ? (data.memberCounts[lead.id] ?? 0) : 0} now={data.generatedAt} />
-          </div>
-        </div>
-        <div className='lg:col-span-5'>
-          <SaDotMap className='text-foreground mx-auto w-full max-w-md' />
-          <p className='text-muted-foreground mt-1 text-center text-[11px]'>Reference map. Investigations are not tied to locations yet.</p>
-        </div>
-      </section>
+      <dl className='border-border mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6'>
+        <Stat k='Investigations' value={total} to='/team/investigations' note={total ? `${active} active` : undefined} />
+        <Stat k='Yours' value={open.length} to='/team/investigations' note='open, you belong to' />
+        <Stat k='Draft' value={data.investigations.filter(i => i.status === 'draft').length} to='/team/investigations?status=draft' note='not started yet' />
+        <Stat k='This week' value={data.calendar.thisWeek} note='recorded events' />
+        <Stat k='Updated' value={updated} note='in the last 7 days' />
+        <Stat k='To review' value={data.attention.length} warn note={data.attention.length ? 'missing the basics' : 'all clear'} />
+      </dl>
 
-      <Figures
-        items={[
-          { value: open.length, label: 'Open', hint: 'investigations you belong to' },
-          { value: recent, label: 'Updated', hint: 'in the last 7 days' },
-          { value: events, label: 'Events', hint: 'recorded in 28 days' },
-          { value: data.attention.length, label: 'To review', hint: 'missing the basics', accent: true },
-        ]}
-      />
+      <div className='mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-12'>
+        {/* row 1: activity */}
+        <Mod title='Activity, last 12 weeks' span='lg:col-span-6'>
+          <WeeklyChart calendar={data.calendar} />
+        </Mod>
+        <Mod title='Last five weeks' span='lg:col-span-3'>
+          <HeatGrid calendar={data.calendar} today={today} />
+        </Mod>
+        <Mod title='Investigations' link='All' to='/team/investigations' span='lg:col-span-3'>
+          <StatusMix investigations={data.investigations} />
+        </Mod>
 
-      <AttentionStrip items={data.attention} />
-      <Board investigations={data.investigations} mine={data.mine} memberCounts={data.memberCounts} now={data.generatedAt} />
+        {/* row 2: what happened */}
+        <Mod title='Latest activity' span='lg:col-span-6'>
+          <LatestActivity items={data.activity} now={data.generatedAt} />
+        </Mod>
+        <Mod title='Last 30 days' span='lg:col-span-3'>
+          <Last30 mix={data.mix} />
+        </Mod>
+        <Mod title='Needs attention' link='Investigations' to='/team/investigations' span='lg:col-span-3'>
+          <AttentionList items={data.attention} />
+        </Mod>
 
-      <div className='grid gap-x-16 gap-y-14 lg:grid-cols-12'>
-        <div className='lg:col-span-4'>
-          <Pulse intensity={data.intensity} />
-        </div>
-        <div className='lg:col-span-8'>
-          <ActivityTimeline items={data.activity} now={data.generatedAt} />
-        </div>
+        {/* row 3 */}
+        <Mod title='Continue where you left off' span='lg:col-span-6'>
+          <ContinueArticle inv={lead} members={lead ? (data.memberCounts[lead.id] ?? 0) : 0} now={data.generatedAt} />
+        </Mod>
+        <Mod title='Jump to' span='lg:col-span-6'>
+          <JumpTo />
+        </Mod>
       </div>
     </>
   )
 }
 
-function DashboardSkeleton() {
+function Skeleton() {
   return (
-    <div role='status' aria-busy='true' className='nf-fade space-y-14'>
+    <div role='status' aria-busy='true' className='nf-fade mt-4'>
       <span className='sr-only'>Loading…</span>
-      <div className='grid gap-10 lg:grid-cols-12'>
-        <div className='space-y-6 lg:col-span-7'>
-          <Bar className='h-14 w-96 max-w-full' />
-          <Bar step={1} className='h-5 w-60' />
-          <Bar step={2} className='mt-6 h-40' />
-        </div>
-        <Bar className='h-72 lg:col-span-5' />
-      </div>
-      <div className='grid grid-cols-4 gap-6'>
-        {[0, 1, 2, 3].map(i => (
-          <Bar key={i} step={i} className='h-20' />
+      <div className='border-border grid grid-cols-2 gap-6 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6'>
+        {[0, 1, 2, 3, 4, 5].map(i => (
+          <Bar key={i} step={i} className='h-14' />
         ))}
       </div>
-      <Loading variant='cards' rows={4} />
+      <div className='mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-12'>
+        <Bar className='h-44 lg:col-span-6' />
+        <Bar step={1} className='h-44 lg:col-span-3' />
+        <Bar step={2} className='h-44 lg:col-span-3' />
+        <Bar step={3} className='h-40 lg:col-span-6' />
+        <Bar step={4} className='h-40 lg:col-span-3' />
+        <Bar step={5} className='h-40 lg:col-span-3' />
+      </div>
     </div>
   )
 }
+
+export { Content as DashboardContent }
