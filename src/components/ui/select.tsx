@@ -138,7 +138,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
                 data-value={o.value}
                 onMouseMove={() => { if (!o.disabled && active !== i) setActive(i) }}
                 onClick={() => pick(i)}
-                className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm', i === active && 'bg-secondary', o.disabled && 'cursor-not-allowed opacity-40', o.value === '' && 'text-muted-foreground')}
+                className={cn('text-foreground flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm', i === active && 'bg-foreground/[0.07]', on && 'font-medium', o.disabled && 'cursor-not-allowed opacity-40', o.value === '' && 'text-foreground/70')}
               >
                 <span className='min-w-0 flex-1 truncate'>{o.label}</span>
                 {o.hint ? <span className='text-muted-foreground shrink-0 text-xs'>{o.hint}</span> : null}

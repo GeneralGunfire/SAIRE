@@ -128,7 +128,7 @@ export function WorkspaceNav({ name, onSearch }: { name: string; onSearch: () =>
 
   return (
     <>
-      <aside className='hidden h-full w-64 shrink-0 flex-col justify-between border-r p-4 lg:flex'>
+      <aside className='hidden w-64 shrink-0 flex-col justify-between border-r p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh'>
         <div className='flex min-h-0 flex-col gap-6'>
           <Link to='/team' aria-label='SAIRE team dashboard' className='block px-3 pt-2'>
             <Logo className='h-5' />

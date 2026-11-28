@@ -499,3 +499,7 @@ main h1, main h2, main h3 { text-wrap: balance; }
 html { scrollbar-gutter: stable; scroll-padding-top: 5rem; }
 button, [role='button'], summary, label[for] { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Native drop-down lists on the reader site take the reader's own colours, so every option is readable on every background. */
+.reader select { background-color: var(--r-bg); color: var(--r-fg); color-scheme: inherit; }
+.reader select option, .reader select optgroup { background-color: var(--r-bg); color: var(--r-fg); }

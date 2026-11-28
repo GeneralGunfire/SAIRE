@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 
 import { btn, btnGhost, Chip, Field, input, Notice, Select, useAction } from '@/components/research/ui'
+import { ACCENT_KEYS, ACCENTS, LOOK_KEYS, LOOKS, useAppearance } from '@/lib/team/appearance'
 import { AvatarEditor } from '@/components/ui/avatar-editor'
 import { useToast } from '@/components/ui/toast'
 import { ChangePasswordForm } from '@/components/team/change-password'
@@ -96,6 +97,10 @@ export default function Settings() {
           </label>
         </Block>
 
+        <Block id='s-colours' title='Colours' hint='Choose the page colour and accent. Only colours change: typefaces and text in articles are never affected. Kept on this device.'>
+          <ColoursAndLayout />
+        </Block>
+
         <Block id='s-alerts' title='Alerts' hint='Choose which alerts appear under the bell. Turning one off hides it; it is still recorded.'>
           {ALERT_KINDS.map(k => (
             <label key={k.kind} className='flex items-start gap-3 text-sm'>
@@ -160,6 +165,53 @@ function ReaderAccountsSwitch() {
         <span><span className='font-medium'>Let readers create accounts</span><span className='text-muted-foreground block text-xs'>Off by default. Reader accounts share the sign-in service with Margin, which currently refuses new accounts and adds its own records for each one. Switch this on only after that has been made safe (see docs/readers.md). Until then readers use the site without an account and their library stays on their device.</span></span>
       </label>
       {err && <p className='text-destructive text-xs' role='alert'>{err}</p>}
+    </div>
+  )
+}
+
+
+function ColoursAndLayout() {
+  const me = useMe()
+  const a = useAppearance(me.id)
+  const ring = (on: boolean) => (on ? 'border-foreground ring-foreground ring-1' : 'border-border hover:border-foreground/40')
+  return (
+    <div className='space-y-6'>
+      <div>
+        <p className='mb-2 text-sm font-medium'>Look</p>
+        <div role='radiogroup' aria-label='Look' className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+          {LOOK_KEYS.map(k => {
+            const l = LOOKS[k]
+            return (
+              <button key={k} type='button' role='radio' aria-checked={a.look === k} onClick={() => a.set({ look: k })} className={`rounded-xl border bg-white p-2 text-left transition-colors ${ring(a.look === k)}`}>
+                <span className='block h-14 rounded-lg border p-2' style={{ background: l.page }}>
+                  <span className='block h-2 w-1/2 rounded-full bg-black/15' /><span className='mt-1.5 block h-2 w-3/4 rounded-full bg-black/10' />
+                </span>
+                <span className='mt-2 block text-sm font-medium'>{l.label}</span>
+                <span className='text-muted-foreground block text-xs'>{l.hint}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div>
+        <p className='mb-2 text-sm font-medium'>Accent colour</p>
+        <p className='text-muted-foreground mb-2 text-xs'>Used for buttons and the selected item in the sidebar.</p>
+        <div role='radiogroup' aria-label='Accent colour' className='flex flex-wrap gap-2'>
+          {ACCENT_KEYS.map(k => {
+            const c = ACCENTS[k].color ?? LOOKS[a.look].primary
+            return (
+              <button key={k} type='button' role='radio' aria-checked={a.accent === k} onClick={() => a.set({ accent: k })} className={`inline-flex items-center gap-2 rounded-full border bg-white py-1.5 pr-3.5 pl-2 text-sm ${ring(a.accent === k)}`}>
+                <span aria-hidden='true' className='size-5 rounded-full' style={{ background: c }} />{ACCENTS[k].label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <label className='flex items-start gap-3 text-sm'>
+        <input type='checkbox' className='mt-1 accent-[#2a2926]' checked={a.pictures} onChange={e => a.set({ pictures: e.target.checked })} />
+        <span><span className='font-medium'>Show a picture at the top of each page</span><span className='text-muted-foreground block text-xs'>Turn off for a plainer, more compact page.</span></span>
+      </label>
+      <button type='button' className={btnGhost} onClick={() => a.reset()}>Reset colours</button>
     </div>
   )
 }

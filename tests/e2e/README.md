@@ -24,3 +24,4 @@ Further scripts, run the same way against the same mock:
 - `sweep.cjs`: layout sweep. Opens every public and team page at phone, tablet and desktop widths and fails if anything overflows sideways or a script error is raised. No screenshots.
 
 The Claude/AI features were removed from the workspace, so steps in the older scripts that exercised them have been removed too.
+- `look.cjs`: workspace colours and layout choices (look, accent, full-window, page pictures, reset, no leakage onto the reader site) and readable drop-down rows.

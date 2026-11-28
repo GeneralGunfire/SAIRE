@@ -271,6 +271,19 @@ const FULL = {
     await page.waitForURL('**/read/investigations')
   })
 
+  await step('drop-down lists are readable on every background (native option rows use the reader colours)', async () => {
+    const lum = rgb => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+    for (const theme of ['paper', 'sepia', 'grey', 'dark', 'night']) {
+      await page.evaluate(t => localStorage.setItem('saire-reader-prefs', JSON.stringify({ theme: t })), theme)
+      await goto(APP + '/read/latest')
+      await page.getByRole('heading', { name: 'Latest' }).waitFor()
+      const c = await page.evaluate(() => { const o = document.querySelector('.reader select option'); return { c: getComputedStyle(o).color, b: getComputedStyle(o).backgroundColor } })
+      expect(contrast(c.c, c.b) >= 4.5, `${theme}: option contrast ${contrast(c.c, c.b).toFixed(1)}`)
+    }
+    await page.evaluate(() => localStorage.removeItem('saire-reader-prefs'))
+  })
+
   await step('the site raised no script errors', async () => { expect(errors.length === 0, errors.join(' | ').slice(0, 400)) })
 
   const failed = results.filter(r => r[0] === 'FAIL')
