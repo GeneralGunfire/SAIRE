@@ -1,14 +1,21 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 
-import { configured } from '@/lib/supabase'
+import { RouteLoading } from '@/components/ui/loading'
+import { configured } from '@/lib/env'
 
 import Landing from './pages/Landing'
 import NotFound from './pages/NotFound'
-import { ReaderArea, ReaderLogin, Register, TeamLogin } from './pages/Auth'
-import WorkspaceLayout from './pages/team/WorkspaceLayout'
+
+// Everything that needs a sign-in (and so the database client) loads on demand. The landing page stays light.
+const AuthLayout = lazy(() => import('./pages/AuthLayout'))
+const WorkspaceLayout = lazy(() => import('./pages/team/WorkspaceLayout'))
+const ReaderLogin = lazy(() => import('./pages/Auth').then(m => ({ default: m.ReaderLogin })))
+const Register = lazy(() => import('./pages/Auth').then(m => ({ default: m.Register })))
+const ReaderArea = lazy(() => import('./pages/Auth').then(m => ({ default: m.ReaderArea })))
+const TeamLogin = lazy(() => import('./pages/Auth').then(m => ({ default: m.TeamLogin })))
 
 // The workspace is split out so visitors to the public site do not download it.
 const Dashboard = lazy(() => import('./pages/team/Dashboard'))
@@ -31,6 +38,15 @@ function ScrollToTop() {
   return null
 }
 
+/** Layout route for every page that needs to know who is signed in. */
+function WithAuth() {
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AuthLayout />
+    </Suspense>
+  )
+}
+
 export default function App() {
   return (
     <>
@@ -42,6 +58,7 @@ export default function App() {
       )}
       <Routes>
         <Route path='/' element={<Landing />} />
+        <Route element={<WithAuth />}>
         <Route path='/login' element={<ReaderLogin />} />
         <Route path='/register' element={<Register />} />
         <Route path='/reader' element={<ReaderArea />} />
@@ -60,6 +77,8 @@ export default function App() {
           <Route path='settings' element={<Settings />} />
           <Route path='collaboration' element={<Navigate to='/team' replace />} />
           <Route path=':section' element={<Section />} />
+        </Route>
+
         </Route>
 
         <Route path='*' element={<NotFound />} />

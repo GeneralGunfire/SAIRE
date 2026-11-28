@@ -4,20 +4,20 @@
 const A = '/assets/saire'
 
 export const images = {
-  city: `${A}/investigation-city.jpg`,
-  society: `${A}/society-transport.jpg`,
-  energy: `${A}/infrastructure-energy.jpg`,
-  water: `${A}/public-services-water.jpg`,
-  economy: `${A}/economy-small-business.jpg`,
-  civic: `${A}/institutions-civic.jpg`,
-  street: `${A}/systems-street.jpg`,
-  geography: `${A}/geography-context.jpg`,
-  desk: `${A}/evidence-desk.jpg`,
-  roads: `${A}/research-roads.jpg`,
-  grid: `${A}/process-grid.jpg`,
-  about: `${A}/about-city.jpg`,
-  court: `${A}/standards-court.jpg`,
-  closing: `${A}/closing-landscape.jpg`
+  city: `${A}/investigation-city.webp`,
+  society: `${A}/society-transport.webp`,
+  energy: `${A}/infrastructure-energy.webp`,
+  water: `${A}/public-services-water.webp`,
+  economy: `${A}/economy-small-business.webp`,
+  civic: `${A}/institutions-civic.webp`,
+  street: `${A}/systems-street.webp`,
+  geography: `${A}/geography-context.webp`,
+  desk: `${A}/evidence-desk.webp`,
+  roads: `${A}/research-roads.webp`,
+  grid: `${A}/process-grid.webp`,
+  about: `${A}/about-city.webp`,
+  court: `${A}/standards-court.webp`,
+  closing: `${A}/closing-landscape.webp`
 }
 
 export type Area = {

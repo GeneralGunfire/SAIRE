@@ -308,18 +308,18 @@ export function ContinueArticle({ inv, members, now }: { inv: Investigation | nu
           Open investigation <ArrowUpRight aria-hidden='true' className='size-3.5' />
         </span>
       </article>
-      <img src='/assets/saire/investigation-city.jpg' alt='' loading='lazy' className='h-24 w-full rounded-xl object-cover grayscale transition duration-500 group-hover:grayscale-0 sm:h-full' />
+      <img src='/assets/saire/investigation-city.webp' alt='' loading='lazy' className='h-24 w-full rounded-xl object-cover grayscale transition duration-500 group-hover:grayscale-0 sm:h-full' />
     </Link>
   )
 }
 
 const JUMPS = [
-  { to: '/team/investigations', t: 'Investigations', d: 'Every project, searchable', img: '/assets/saire/investigation-city.jpg' },
-  { to: '/team/work-sessions', t: 'Work Sessions', d: 'Share a screen with a teammate', img: '/assets/saire/systems-street.jpg' },
-  { to: '/team/repository', t: 'Research Repository', d: 'Planned', img: '/assets/saire/evidence-desk.jpg' },
-  { to: '/team/data', t: 'Data & Statistics', d: 'Planned', img: '/assets/saire/process-grid.jpg' },
-  { to: '/team/analysis', t: 'Analysis & Notes', d: 'Planned', img: '/assets/saire/research-roads.jpg' },
-  { to: '/team/studio', t: 'Article Studio', d: 'Planned', img: '/assets/saire/standards-court.jpg' },
+  { to: '/team/investigations', t: 'Investigations', d: 'Every project, searchable', img: '/assets/saire/investigation-city.webp' },
+  { to: '/team/work-sessions', t: 'Work Sessions', d: 'Share a screen with a teammate', img: '/assets/saire/systems-street.webp' },
+  { to: '/team/repository', t: 'Research Repository', d: 'Planned', img: '/assets/saire/evidence-desk.webp' },
+  { to: '/team/data', t: 'Data & Statistics', d: 'Planned', img: '/assets/saire/process-grid.webp' },
+  { to: '/team/analysis', t: 'Analysis & Notes', d: 'Planned', img: '/assets/saire/research-roads.webp' },
+  { to: '/team/studio', t: 'Article Studio', d: 'Planned', img: '/assets/saire/standards-court.webp' },
 ]
 
 export function JumpTo() {

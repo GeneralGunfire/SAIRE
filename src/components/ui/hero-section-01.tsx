@@ -94,28 +94,32 @@ type Frame = {
   position: string // object-position focal point
   lift: number // scroll-linked parallax distance in px
   delay: number
+  /** Visible on every screen size, so worth fetching straight away. The rest load lazily (two are hidden on phones). */
+  priority?: boolean
 }
 
 // Four frames of differing sizes, bottom-aligned, forming the image row under the text.
 const frames: Frame[] = [
   {
-    src: '/images/society.jpg',
+    src: '/images/society.webp',
     alt: 'A crowd of South Africans gathered together, photographed in black and white',
     className: 'h-52 w-[38%] sm:h-64 sm:w-[24%] lg:h-80',
     position: '50% 40%',
     lift: 40,
-    delay: 0
+    delay: 0,
+    priority: true
   },
   {
-    src: '/images/urban.jpg',
+    src: '/images/urban.webp',
     alt: 'The Johannesburg skyline at golden hour',
     className: 'h-72 w-[58%] sm:h-80 sm:w-[34%] lg:h-[26rem]',
     position: '35% 55%',
     lift: 90,
-    delay: 0.1
+    delay: 0.1,
+    priority: true
   },
   {
-    src: '/images/infrastructure.jpg',
+    src: '/images/infrastructure.webp',
     alt: 'The painted Orlando cooling towers in Soweto',
     className: 'hidden h-72 sm:block sm:w-[26%] lg:h-96',
     position: '50% 45%',
@@ -123,7 +127,7 @@ const frames: Frame[] = [
     delay: 0.2
   },
   {
-    src: '/images/governance.jpg',
+    src: '/images/governance.webp',
     alt: 'The South African flag flying against an overcast sky',
     className: 'hidden h-56 sm:block sm:w-[16%] lg:h-72',
     position: '60% 62%',
@@ -150,7 +154,7 @@ const ImageFrame = ({ frame, progress, reduce }: { frame: Frame; progress: Motio
         sizes='(max-width: 640px) 60vw, 34vw'
         className='object-cover'
         style={{ objectPosition: frame.position }}
-        priority
+        priority={frame.priority}
       />
     </motion.div>
   )

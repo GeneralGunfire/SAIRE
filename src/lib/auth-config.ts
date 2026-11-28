@@ -35,7 +35,7 @@ export const accounts: Record<AccountType, AccountConfig> = {
 
 // One of the existing project photographs, used in the right-hand strip.
 export const authImage = {
-  src: '/assets/saire/login-flag-building.jpg',
+  src: '/assets/saire/login-flag-building.webp',
   alt: 'Aerial view of central Johannesburg, with a building painted as the South African flag among older office blocks',
   position: '14% 50%'
 }
