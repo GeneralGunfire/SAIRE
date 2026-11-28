@@ -14,8 +14,8 @@ No secrets are recorded in this file or anywhere in Git.
 
 ## Access control (not just hidden links)
 
-1. `proxy.ts`: on every `/team/*` request, verifies the session with Supabase and requires a team profile.
-2. `requireTeam()` (`lib/auth/team.ts`): re-checked in the workspace layout and in pages and server actions.
+1. `RequireTeam` (`src/lib/auth/auth.tsx`): the team routes redirect to `/team/login` unless the session belongs to a team profile. This is a convenience, not the protection.
+2. Row Level Security (below) is the protection: the database denies anyone who is not a team account.
 3. Row Level Security on every SAIRE table: requires a team profile, then investigation membership.
 
 ## Routes
@@ -25,12 +25,12 @@ No secrets are recorded in this file or anywhere in Git.
 | `/team/login` | Team login (username) |
 | `/team` | Dashboard |
 | `/team/investigations`, `/new`, `/[id]` | List, create, project overview |
-| `/team/investigations/[id]/{sources,evidence,data,notes,writing,collaborate}` | Project modules |
-| `/team/repository`, `/data`, `/analysis`, `/studio`, `/collaboration` | Scaffolded top-level modules |
+| `/team/investigations/:id/{sources,evidence,data,notes,writing}` | Project modules |
+| `/team/repository`, `/data`, `/analysis`, `/studio` | Scaffolded top-level modules |
 | `/team/settings` | Account |
 
 Navigation: Main (Dashboard, Investigations), Research (Repository, Data & Statistics, Analysis & Notes),
-Production (Article Studio), Workspace (Team & Collaboration, Settings). See `lib/team/nav.ts`.
+Production (Article Studio), Workspace (Settings). See `src/lib/team/nav.ts`. Ctrl/⌘+K searches pages and investigations.
 
 ## Database (see `supabase/saire/`)
 
@@ -51,21 +51,4 @@ Access model: every team member can see and work on every investigation (it is a
 `SUPABASE_SERVICE_ROLE_KEY` / `SAIRE_TEAM_PASSWORD` from the environment. It checks the key reaches the SAIRE schema before
 changing anything, creates missing accounts, resets passwords on existing ones, and prints no secrets.
 
-## Screen-share integration plan (existing repo: `saire-screenshare`)
-
-What exists: a Vite + React frontend and an Express + WebSocket server. Session data is in a local SQLite file under
-`data/`. Video is peer-to-peer WebRTC with the server only relaying signalling. Identity is its own lightweight
-user table.
-
-What has to change to work inside SAIRE:
-
-- **Identity:** replace its own users with the SAIRE team session (Supabase JWT verified by its server).
-- **Storage:** SQLite is local and single-instance. Either keep it behind the service for session internals (notes,
-  annotations, captures) or move them into `saire` tables later. Do not store recordings in the shared project yet.
-- **Link to investigations:** `saire.collab_sessions.external_ref` holds the screen-share session code. The
-  Collaborate tab creates a row, then opens or embeds the session using that reference.
-- **Hosting:** it needs a long-lived WebSocket server, which the Next app does not provide. Keep it as its own service
-  and embed or link to it from the Collaborate tab.
-- **UI:** restyle with the SAIRE design system before embedding. Do not copy it in as-is.
-
-Not built in this phase: the embedding itself, the session lifecycle, and the restyle.
+Work Sessions (screen sharing) were removed from the app; the code is recoverable from commit 2c0b830. Migration `003_work_sessions.sql` is kept for now.
