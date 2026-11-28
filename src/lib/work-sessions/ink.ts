@@ -14,7 +14,7 @@ export type DrawTool = Exclude<Tool, 'point'>
 export type Msg =
   | { t: 'ptr'; x: number; y: number }
   | { t: 'off' }
-  | { t: 'b'; id: string; tool: DrawTool; color: string; keep: boolean; p: Pt }
+  | { t: 'b'; id: string; tool: DrawTool; color: string; keep: boolean; p: Pt; hold?: number; w?: number }
   | { t: 'a'; id: string; pts: Pt[] }
   | { t: 'e'; id: string }
   | { t: 'x'; id: string }
@@ -22,17 +22,21 @@ export type Msg =
   | { t: 'perm'; allow: boolean }
   | { t: 'baked'; on: boolean }
 
-export type Stroke = { id: string; owner: string; tool: DrawTool; color: string; keep: boolean; pts: Pt[]; endedAt: number | null }
+/** `hold`: how long it stays solid after it is finished (ms). `w`: line thickness multiplier. Both chosen by the drawer. */
+export type Stroke = { id: string; owner: string; tool: DrawTool; color: string; keep: boolean; pts: Pt[]; endedAt: number | null; hold: number; w: number }
+export type StrokeStyle = { hold?: number; w?: number }
 export type Pointer = { x: number; y: number; at: number }
 
+const DEFAULT_HOLD = 3500
 const MAX_POINTS = 1500
 const MAX_STROKES = 200
-const FLUSH_MS = 40
+const FLUSH_MS = 20
 const isShape = (t: DrawTool) => t === 'arrow' || t === 'box' || t === 'circle'
 
 const num = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
 const okPt = (p: unknown): p is Pt => !!p && num((p as Pt).x) && num((p as Pt).y)
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
+const within = (n: unknown, lo: number, hi: number, fallback: number) => (num(n) ? Math.min(hi, Math.max(lo, n as number)) : fallback)
 const pt = (p: Pt): Pt => ({ x: clamp(p.x), y: clamp(p.y) })
 
 export class InkBoard {
@@ -54,6 +58,7 @@ export class InkBoard {
   private mine: string[] = []
   private seq = 0
   private listeners = new Set<() => void>()
+  private drawListeners = new Set<() => void>()
 
   constructor(
     readonly meId: string,
@@ -67,6 +72,16 @@ export class InkBoard {
   }
   private changed() {
     this.listeners.forEach(f => f())
+    this.emitDraw()
+  }
+
+  /** Cheap notification for the canvas: something to paint changed. (React state uses subscribe.) */
+  subscribeDraw(fn: () => void) {
+    this.drawListeners.add(fn)
+    return () => void this.drawListeners.delete(fn)
+  }
+  private emitDraw() {
+    this.drawListeners.forEach(f => f())
   }
 
   canDraw(): boolean {
@@ -80,7 +95,11 @@ export class InkBoard {
 
   receive(from: string, raw: unknown) {
     if (!raw || typeof raw !== 'object') return
-    const m = raw as Msg
+    this.apply(from, raw as Msg)
+    this.emitDraw()
+  }
+
+  private apply(from: string, m: Msg) {
     switch (m.t) {
       case 'ptr':
         if (num(m.x) && num(m.y)) this.pointers.set(from, { x: clamp(m.x), y: clamp(m.y), at: this.now() })
@@ -91,7 +110,7 @@ export class InkBoard {
       case 'b':
         if (!this.accepts(from) || typeof m.id !== 'string' || !okPt(m.p)) break
         if (!['pen', 'highlighter', 'arrow', 'box', 'circle'].includes(m.tool)) break
-        this.strokes.set(m.id, { id: m.id, owner: from, tool: m.tool, color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#2563eb', keep: !!m.keep, pts: [pt(m.p)], endedAt: null })
+        this.strokes.set(m.id, { id: m.id, owner: from, tool: m.tool, color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#2563eb', keep: !!m.keep, pts: [pt(m.p)], endedAt: null, hold: within(m.hold, 1000, 30000, DEFAULT_HOLD), w: within(m.w, 0.5, 3, 1) })
         this.trim()
         this.changed()
         break
@@ -136,12 +155,14 @@ export class InkBoard {
 
   // ---------------------------------------------------------------- outgoing
 
-  begin(tool: DrawTool, color: string, keep: boolean, p: Pt): string | null {
+  begin(tool: DrawTool, color: string, keep: boolean, p: Pt, style: StrokeStyle = {}): string | null {
     if (!this.canDraw()) return null
     const id = `${this.meId.slice(0, 6)}-${(this.seq++).toString(36)}-${Math.floor(this.now()).toString(36)}`
-    this.strokes.set(id, { id, owner: this.meId, tool, color, keep, pts: [pt(p)], endedAt: null })
+    const hold = within(style.hold, 1000, 30000, DEFAULT_HOLD)
+    const w = within(style.w, 0.5, 3, 1)
+    this.strokes.set(id, { id, owner: this.meId, tool, color, keep, pts: [pt(p)], endedAt: null, hold, w })
     this.trim()
-    this.send({ t: 'b', id, tool, color, keep, p: pt(p) }, false)
+    this.send({ t: 'b', id, tool, color, keep, p: pt(p), hold, w }, false)
     this.changed()
     return id
   }
@@ -158,6 +179,7 @@ export class InkBoard {
       this.pending.set(id, [...(this.pending.get(id) ?? []), q])
     }
     this.timer ??= setTimeout(() => this.flush(), FLUSH_MS)
+    this.emitDraw()
   }
 
   private flush() {
@@ -173,6 +195,7 @@ export class InkBoard {
     s.endedAt = this.now()
     this.send({ t: 'e', id }, false)
     if (s.keep) this.mine.push(id)
+    this.emitDraw()
   }
 
   /** Remove my most recent kept drawing. */
@@ -181,6 +204,7 @@ export class InkBoard {
       const id = this.mine.pop()!
       if (this.strokes.delete(id)) {
         this.send({ t: 'x', id }, false)
+        this.emitDraw()
         return true
       }
     }
@@ -191,6 +215,7 @@ export class InkBoard {
     for (const [id, s] of this.strokes) if (s.owner === this.meId) this.strokes.delete(id)
     this.mine = []
     this.send({ t: 'clear' }, false)
+    this.emitDraw()
   }
 
   movePointer(p: Pt | null) {
@@ -238,5 +263,6 @@ export class InkBoard {
   dispose() {
     if (this.timer) clearTimeout(this.timer)
     this.listeners.clear()
+    this.drawListeners.clear()
   }
 }

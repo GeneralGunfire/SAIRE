@@ -31,14 +31,14 @@ export function fromNorm(p: Pt, r: Rect): Pt {
 export const HOLD_MS = 3500
 export const FADE_MS = 1000
 
-export function strokeAlpha(s: { keep: boolean; endedAt: number | null }, now: number): number {
+export function strokeAlpha(s: { keep: boolean; endedAt: number | null; hold?: number }, now: number): number {
   if (s.keep || s.endedAt === null) return 1
-  const t = now - s.endedAt - HOLD_MS
+  const t = now - s.endedAt - (s.hold ?? HOLD_MS)
   if (t <= 0) return 1
   return Math.max(0, 1 - t / FADE_MS)
 }
 
-export const isGone = (s: { keep: boolean; endedAt: number | null }, now: number) => strokeAlpha(s, now) <= 0
+export const isGone = (s: { keep: boolean; endedAt: number | null; hold?: number }, now: number) => strokeAlpha(s, now) <= 0
 
 /** Each person gets a colour automatically: the two people in a session always differ, and each sees the same pairing. */
 export const COLORS = ['#2563eb', '#c026d3'] as const

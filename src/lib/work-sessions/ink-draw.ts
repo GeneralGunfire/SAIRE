@@ -2,7 +2,7 @@ import type { InkBoard, Stroke } from './ink'
 import { arrowBarbs, colorFor, fromNorm, strokeAlpha, type Rect } from './ink-math'
 
 /** Draws every drawing and pointer onto a canvas. `rect` is where the shared picture sits inside the canvas (CSS px). */
-export function drawBoard(ctx: CanvasRenderingContext2D, board: InkBoard, rect: Rect, dpr: number, now: number) {
+export function drawBoard(ctx: CanvasRenderingContext2D, board: InkBoard, rect: Rect, dpr: number, now: number, labels = true) {
   ctx.save()
   ctx.scale(dpr, dpr)
   ctx.lineCap = 'round'
@@ -12,7 +12,7 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: InkBoard, rect: 
   for (const s of board.strokes.values()) if (s.owner !== skip) drawStroke(ctx, s, rect, strokeAlpha(s, now))
   for (const [owner, p] of board.pointers) {
     const age = now - p.at
-    drawPointer(ctx, fromNorm(p, rect), colorFor(board.meId, owner, board.otherId), board.names.get(owner) ?? 'Team member', age > 1500 ? Math.max(0, 1 - (age - 1500) / 1000) : 1)
+    drawPointer(ctx, fromNorm(p, rect), colorFor(board.meId, owner, board.otherId), labels ? (board.names.get(owner) ?? 'Team member') : '', age > 1500 ? Math.max(0, 1 - (age - 1500) / 1000) : 1)
   }
   ctx.restore()
 }
@@ -24,7 +24,7 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, r: Rect, alpha: nu
   ctx.globalAlpha = alpha * (s.tool === 'highlighter' ? 0.35 : 1)
   ctx.strokeStyle = s.color
   ctx.fillStyle = s.color
-  ctx.lineWidth = Math.max(2, base * (s.tool === 'highlighter' ? 0.018 : 0.004))
+  ctx.lineWidth = Math.max(2, base * (s.tool === 'highlighter' ? 0.018 : 0.004) * s.w)
   ctx.beginPath()
   if (s.tool === 'pen' || s.tool === 'highlighter') {
     ctx.moveTo(pts[0].x, pts[0].y)
@@ -68,6 +68,10 @@ function drawPointer(ctx: CanvasRenderingContext2D, p: { x: number; y: number },
   ctx.arc(p.x, p.y, 6, 0, Math.PI * 2)
   ctx.fillStyle = color
   ctx.fill()
+  if (!name) {
+    ctx.globalAlpha = 1
+    return
+  }
   ctx.font = '600 12px Inter, system-ui, sans-serif'
   const w = ctx.measureText(name).width + 14
   const x = p.x + 12

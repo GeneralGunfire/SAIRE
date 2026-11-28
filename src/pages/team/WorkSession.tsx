@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Link, useParams } from 'react-router-dom'
 
 import { InlineLoading } from '@/components/ui/loading'
-import { AnnotationLayer } from '@/components/work-sessions/annotation-layer'
-import { AnnotationToolbar } from '@/components/work-sessions/annotation-toolbar'
 import { InvitePanel } from '@/components/work-sessions/invite-panel'
+import { StageAnnotations } from '@/components/work-sessions/stage-annotations'
 import { useMe } from '@/lib/auth/auth'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
@@ -38,7 +37,7 @@ function StatusPill({ status }: { status: Snapshot['status'] }) {
 
 function Room({ session, reload }: { session: WorkSession; reload: () => void }) {
   const me = useMe()
-  const { snap, board, join, leave, share: startShare, stopSharing, annotating, setAnnotating, tool, setTool, keep, setKeep } = useActiveSession()
+  const { snap, board, join, leave, share: startShare, stopSharing } = useActiveSession()
   const isOwner = session.owner_id === me.id
 
   const [shareError, setShareError] = useState<string | null>(null)
@@ -50,7 +49,6 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
   const [full, setFull] = useState(false)
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
-  const [, rerender] = useReducer((n: number) => n + 1, 0)
 
   useTitle(snap.sharing ? '● Sharing your screen · SAIRE' : `${session.title} · SAIRE`)
 
@@ -58,8 +56,6 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
   useEffect(() => {
     join({ id: session.id, title: session.title })
   }, [join, session.id, session.title])
-
-  useEffect(() => board?.subscribe(rerender), [board])
 
   const source = snap.peer?.sharing && snap.remote ? snap.remote : null
   const showing = source !== null
@@ -114,9 +110,6 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
   const peerName = snap.peer?.name ?? 'The other person'
   const hasPeer = snap.peer !== null
   const dim = snap.status === 'reconnecting' || snap.status === 'peer-away'
-  const canDraw = board?.canDraw() ?? false
-  // Pointing is always on. Drawing tools only apply while Annotate is on and drawing is allowed.
-  const activeTool = annotating && canDraw ? tool : 'point'
   const onTab = snap.localSurface === 'browser'
 
   return (
@@ -212,31 +205,7 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           className={cn('size-full object-contain transition-opacity', showing ? (dim ? 'opacity-40' : 'opacity-100') : 'hidden')}
         />
 
-        {showing && board && <AnnotationLayer board={board} video={videoEl} tool={activeTool} keep={keep} />}
-
-        {showing && board && annotating && (
-          <AnnotationToolbar
-            tool={activeTool}
-            onTool={setTool}
-            keep={keep}
-            onKeep={setKeep}
-            onUndo={() => board.undo()}
-            onClear={() => board.clearMine()}
-            canDraw={canDraw}
-            allow={board.allow}
-          />
-        )}
-
-        {showing && board && (
-          <button
-            type='button'
-            aria-pressed={annotating}
-            className={cn(quiet, 'absolute top-3 left-3', annotating ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-background/90')}
-            onClick={() => setAnnotating(!annotating)}
-          >
-            {annotating ? 'Annotating' : 'Annotate'}
-          </button>
-        )}
+        {showing && board && <StageAnnotations board={board} video={videoEl} peerName={peerName} />}
 
         {showing && (
           <div className='absolute top-3 right-3 flex items-center gap-2'>
@@ -247,9 +216,6 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           </div>
         )}
 
-        {showing && annotating && !canDraw && !snap.sharing && (
-          <p className='bg-background/90 text-muted-foreground absolute top-16 left-3 rounded-md border px-2 py-1 text-xs'>{peerName} has turned drawing off. You can still point.</p>
-        )}
 
         {showing && dim && (
           <p role='status' className='bg-background absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border px-4 py-2 text-sm'>

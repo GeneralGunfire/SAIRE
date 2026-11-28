@@ -1,8 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useReducer } from 'react'
 
 import { Pencil } from 'lucide-react'
 
 import { useActiveSession } from '@/lib/work-sessions/active'
+import { annotate, useAnnotate } from '@/lib/work-sessions/annotate-store'
+import { colorFor } from '@/lib/work-sessions/ink-math'
 import { cn } from '@/lib/utils'
 
 import { AnnotationLayer } from './annotation-layer'
@@ -20,7 +22,10 @@ import { AnnotationToolbar, TOOLS } from './annotation-toolbar'
  *    on itself), so the panel says so and offers to switch to sharing this tab.
  */
 export function LiveOverlay() {
-  const { session, snap, board, annotating, setAnnotating, tool, setTool, keep, setKeep, stopSharing, share } = useActiveSession()
+  const { session, snap, board, stopSharing, share } = useActiveSession()
+  const { annotating } = useAnnotate()
+  const [, rerender] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => board?.subscribe(rerender), [board])
 
   // Shortcuts: V P H A R O pick a tool, Esc returns to Point, Ctrl+Z undoes. Only while the panel is on.
   useEffect(() => {
@@ -33,27 +38,26 @@ export function LiveOverlay() {
         return
       }
       if (!annotating || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'Escape') return setTool('point')
+      if (e.key === 'Escape') return annotate.setTool('point')
       const hit = TOOLS.find(t => t.key.toLowerCase() === e.key.toLowerCase())
-      if (hit && board.canDraw()) setTool(hit.tool)
+      if (hit && board.canDraw()) annotate.setTool(hit.tool)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [board, session, annotating, setTool])
+  }, [board, session, annotating])
 
   if (!session || !board || !snap.sharing) return null
 
   const onTab = snap.localSurface === 'browser'
-  const activeTool = annotating ? tool : 'point'
 
   return (
     <>
-      {onTab && <AnnotationLayer board={board} video={null} tool={activeTool} keep={keep} fixed />}
+      {onTab && <AnnotationLayer board={board} video={null} fixed />}
 
       <button
         type='button'
         aria-pressed={annotating}
-        onClick={() => setAnnotating(!annotating)}
+        onClick={() => annotate.setAnnotating(!annotating)}
         className={cn(
           'fixed right-4 bottom-4 z-[70] inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium shadow-sm transition-colors',
           annotating ? 'bg-primary text-primary-foreground' : 'bg-background hover:bg-muted',
@@ -66,15 +70,11 @@ export function LiveOverlay() {
       {annotating && onTab && (
         <AnnotationToolbar
           className='fixed bottom-4 left-1/2 z-[70] -translate-x-1/2'
-          tool={tool}
-          onTool={setTool}
-          keep={keep}
-          onKeep={setKeep}
+          autoColor={colorFor(board.meId, board.meId, board.otherId)}
           onUndo={() => board.undo()}
           onClear={() => board.clearMine()}
           canDraw
-          allow={board.allow}
-          onAllow={a => board.setAllow(a)}
+          sharer={{ allow: board.allow, onAllow: a => board.setAllow(a) }}
         />
       )}
 

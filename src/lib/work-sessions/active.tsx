@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { useMe } from '@/lib/auth/auth'
 
-import { InkBoard, type Tool } from './ink'
+import { annotate } from './annotate-store'
+import { InkBoard } from './ink'
 import { PeerLink, type ShareResult, type Snapshot } from './peer'
 
 /**
@@ -22,13 +23,6 @@ type Active = {
   leave: () => void
   share: (mode?: 'tab' | 'other') => Promise<ShareResult | undefined>
   stopSharing: () => void
-  /** Annotation panel: on or off, the chosen tool, and whether drawings are kept. Lives here so it follows you between pages. */
-  annotating: boolean
-  setAnnotating: (on: boolean) => void
-  tool: Tool
-  setTool: (t: Tool) => void
-  keep: boolean
-  setKeep: (k: boolean) => void
 }
 
 const Ctx = createContext<Active | null>(null)
@@ -39,9 +33,6 @@ export function ActiveSessionProvider({ children }: { children: React.ReactNode 
   const [session, setSession] = useState<Active['session']>(null)
   const [snap, setSnap] = useState<Snapshot>(IDLE)
   const [board, setBoard] = useState<InkBoard | null>(null)
-  const [annotating, setAnnotating] = useState(false)
-  const [tool, setTool] = useState<Tool>('point')
-  const [keep, setKeep] = useState(false)
   const link = useRef<PeerLink | null>(null)
   const currentId = useRef<string | null>(null)
   const wasOpen = useRef(false)
@@ -57,8 +48,7 @@ export function ActiveSessionProvider({ children }: { children: React.ReactNode 
     })
     setSession(null)
     setSnap(IDLE)
-    setAnnotating(false)
-    setTool('point')
+    annotate.reset()
   }, [])
 
   const join = useCallback(
@@ -108,14 +98,8 @@ export function ActiveSessionProvider({ children }: { children: React.ReactNode 
       leave,
       share: async (mode = 'tab') => link.current?.shareScreen(mode),
       stopSharing: () => link.current?.stopSharing(),
-      annotating,
-      setAnnotating,
-      tool,
-      setTool,
-      keep,
-      setKeep,
     }),
-    [session, snap, board, join, leave, annotating, tool, keep],
+    [session, snap, board, join, leave],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

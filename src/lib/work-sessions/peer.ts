@@ -268,8 +268,15 @@ export class PeerLink {
     this.remote = null
     if (this.other) this.other = { ...this.other, inst }
 
-    pc.ontrack = ({ streams, track }) => {
+    pc.ontrack = ({ streams, track, receiver }) => {
       if (this.pc !== pc) return
+      // Show frames as soon as they arrive instead of buffering for smoothness. This is a live conversation, so
+      // delay matters more than perfectly even playback. (Chrome: jitterBufferTarget / playoutDelayHint.)
+      try {
+        Object.assign(receiver, { jitterBufferTarget: 0, playoutDelayHint: 0 })
+      } catch {
+        /* not supported */
+      }
       this.remote = streams[0] ?? new MediaStream([track])
       this.emit()
     }

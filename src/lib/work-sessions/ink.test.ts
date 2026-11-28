@@ -139,3 +139,43 @@ describe('InkBoard', () => {
     expect(a.strokes.has(id2)).toBe(true)
   })
 })
+
+describe('stroke style', () => {
+  it('carries the drawer’s fade time and thickness to the other side', () => {
+    const { a, b } = pair()
+    const id = a.begin('pen', '#dc2626', false, { x: 0.1, y: 0.1 }, { hold: 8000, w: 1.9 })!
+    expect(b.strokes.get(id)).toMatchObject({ color: '#dc2626', hold: 8000, w: 1.9 })
+  })
+  it('clamps absurd values and falls back to defaults', () => {
+    const { a, b } = pair()
+    a.receive('bbbbbbbb', { t: 'b', id: 'q', tool: 'pen', color: '#000000', keep: false, p: { x: 0, y: 0 }, hold: 9e9, w: -4 })
+    expect(a.strokes.get('q')).toMatchObject({ hold: 30000, w: 0.5 })
+    const id = b.begin('pen', '#000000', false, { x: 0, y: 0 })!
+    expect(a.strokes.get(id)).toMatchObject({ hold: 3500, w: 1 })
+  })
+  it('honours a longer fade time before fading', () => {
+    const { a } = pair()
+    const id = a.begin('pen', '#000000', false, { x: 0, y: 0 }, { hold: 8000 })!
+    a.end(id)
+    clock = 7000
+    a.prune()
+    expect(a.strokes.has(id)).toBe(true)
+    clock = 8000 + FADE_MS + 1
+    a.prune()
+    expect(a.strokes.has(id)).toBe(false)
+  })
+  it('wakes the canvas on every change, without waking React', () => {
+    const { a, b } = pair()
+    let draws = 0
+    let states = 0
+    b.subscribeDraw(() => draws++)
+    b.subscribe(() => states++)
+    a.movePointer({ x: 0.5, y: 0.5 })
+    const id = a.begin('pen', '#000000', false, { x: 0, y: 0 })!
+    a.append(id, { x: 0.1, y: 0.1 })
+    vi.advanceTimersByTime(30)
+    a.end(id)
+    expect(draws).toBeGreaterThanOrEqual(4)
+    expect(states).toBeLessThanOrEqual(1) // only stroke starts notify React state listeners
+  })
+})
