@@ -151,7 +151,7 @@ grant all on all tables in schema saire to service_role;
 -- ---------------------------------------------------------------------------------
 -- Helper: is this user id a team account? (profiles is own-row-only under RLS, so this needs definer rights.)
 create or replace function saire.is_team_user(p_user uuid)
-returns boolean language sql stable security definer set search_path = 
+returns boolean language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from saire.profiles where id = p_user and account_type = 'team') $$;
 revoke all on function saire.is_team_user(uuid) from public, anon;
 grant execute on function saire.is_team_user(uuid) to authenticated;

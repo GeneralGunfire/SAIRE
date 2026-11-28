@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY,
   },
   images: { qualities: [75, 92] },
+  // Work Sessions can only ever ask to share a screen: the browser is told camera and microphone are off-limits.
+  async headers() {
+    return [
+      {
+        source: '/team/work-sessions/:path*',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(), display-capture=(self)' }]
+      }
+    ]
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

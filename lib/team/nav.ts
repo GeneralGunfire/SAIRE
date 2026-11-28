@@ -1,13 +1,12 @@
 import {
   BarChart3,
-  BookOpenText,
   FolderSearch,
   LayoutDashboard,
   NotebookPen,
   PenLine,
   Search,
+  MonitorUp,
   Settings,
-  Users,
   type LucideIcon
 } from 'lucide-react'
 
@@ -35,7 +34,7 @@ export const teamNav: NavGroup[] = [
   {
     title: 'Workspace',
     items: [
-      { label: 'Team & Collaboration', href: '/team/collaboration', icon: Users },
+      { label: 'Work Sessions', href: '/team/work-sessions', icon: MonitorUp },
       { label: 'Settings', href: '/team/settings', icon: Settings }
     ]
   }
@@ -66,12 +65,6 @@ export const sections: Record<string, { title: string; description: string; will
     description: 'Where findings become articles for publication.',
     will: ['Draft and edit articles', 'Link every claim to its evidence', 'Manage the publishing workflow'],
     icon: PenLine
-  },
-  collaboration: {
-    title: 'Team & Collaboration',
-    description: 'The team, and the live sessions it runs together.',
-    will: ['See team members and their investigations', 'Start and join collaboration sessions', 'Review past sessions'],
-    icon: BookOpenText
   }
 }
 

@@ -4,6 +4,8 @@ import { WorkspaceNav } from "@/components/team/workspace-nav";
 import { requireTeam } from "@/lib/auth/team";
 
 // Every team page renders inside this frame, and every request is gated by proxy.ts as well as here.
+// Padding and width are decided by the nested layouts: (standard) for ordinary pages, (session) for the live
+// work-session screen, which uses the full width.
 async function Frame({ children }: { children: React.ReactNode }) {
   const me = await requireTeam();
   const name = me.display_name ?? me.username ?? "Team member";
@@ -11,9 +13,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-background text-foreground min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
       <WorkspaceNav name={name} />
-      <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-5xl">{children}</div>
-      </main>
+      <main className="team-scroll min-w-0">{children}</main>
     </div>
   );
 }
