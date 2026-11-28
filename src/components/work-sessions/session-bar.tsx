@@ -16,7 +16,7 @@ export function SessionBar() {
     <div role='region' aria-label='Live work session' className='bg-background sticky top-0 z-30 border-b'>
       <div className='mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2 sm:px-8 lg:px-12'>
         <p className='flex min-w-0 items-center gap-2 text-sm'>
-          <span aria-hidden className={snap.sharing ? 'size-2.5 shrink-0 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none' : 'bg-foreground size-2 shrink-0 rounded-full'} />
+          <span aria-hidden className={snap.sharing ? 'size-2.5 shrink-0 animate-pulse rounded-full bg-blue-500 motion-reduce:animate-none' : 'bg-foreground size-2 shrink-0 rounded-full'} />
           <span className='truncate'>
             {snap.sharing ? <strong className='font-semibold'>You are sharing your screen. </strong> : null}
             <span className='text-muted-foreground'>

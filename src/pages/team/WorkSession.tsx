@@ -29,7 +29,7 @@ function StatusPill({ status }: { status: Snapshot['status'] }) {
   const warn = status === 'reconnecting' || status === 'peer-away'
   return (
     <p role='status' aria-live='polite' className={cn('flex items-center gap-2 text-sm', bad ? 'text-destructive' : 'text-muted-foreground')}>
-      <span aria-hidden className={cn('size-2 rounded-full', status === 'connected' ? 'bg-foreground' : warn ? 'bg-amber-500' : bad ? 'bg-destructive' : 'bg-border')} />
+      <span aria-hidden className={cn('size-2 rounded-full', status === 'connected' ? 'bg-foreground' : warn ? 'bg-blue-500' : bad ? 'bg-destructive' : 'bg-border')} />
       {STATUS_LABEL[status]}
     </p>
   )
@@ -115,9 +115,9 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
   return (
     <div data-wide>
       {snap.sharing && (
-        <div role='status' className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500 bg-amber-50 px-4 py-2.5'>
+        <div role='status' className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-500 bg-blue-50 px-4 py-2.5'>
           <p className='flex items-center gap-2 text-sm font-medium'>
-            <span aria-hidden className='size-2.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none' />
+            <span aria-hidden className='size-2.5 animate-pulse rounded-full bg-blue-500 motion-reduce:animate-none' />
             You are sharing your screen{hasPeer ? ` with ${peerName}` : ''}
           </p>
           <div className='flex items-center gap-2'>

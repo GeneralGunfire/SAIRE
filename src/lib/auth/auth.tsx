@@ -5,7 +5,8 @@ import { setKeepSignedIn, supabase } from '@/lib/supabase'
 
 import { isValidUsername, normaliseUsername, usernameToEmail } from './username'
 
-export type TeamProfile = { id: string; username: string | null; display_name: string | null }
+export type TeamRoleName = 'admin' | 'editor' | 'researcher' | 'viewer'
+export type TeamProfile = { id: string; username: string | null; display_name: string | null; role: TeamRoleName; must_change_password: boolean }
 
 type AuthState = { status: 'loading' } | { status: 'out' } | { status: 'team'; me: TeamProfile }
 
@@ -16,13 +17,14 @@ async function load(): Promise<AuthState> {
   const { data } = await supabase.auth.getSession()
   const user = data.session?.user
   if (!user) return { status: 'out' }
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, account_type, username, display_name')
-    .eq('id', user.id)
-    .maybeSingle()
-  if (!profile || profile.account_type !== 'team') return { status: 'out' }
-  return { status: 'team', me: { id: profile.id, username: profile.username, display_name: profile.display_name } }
+  // Roles, deactivation and the forced password change arrive with migration 008. Until it has been run, fall back to
+  // the original columns so signing in keeps working (everyone is then a researcher).
+  const full = await supabase.from('profiles').select('id, account_type, username, display_name, team_role, active, must_change_password').eq('id', user.id).maybeSingle()
+  type Row = { id: string; account_type: string; username: string | null; display_name: string | null; team_role?: TeamRoleName; active?: boolean; must_change_password?: boolean }
+  let profile = full.data as Row | null
+  if (full.error) profile = (await supabase.from('profiles').select('id, account_type, username, display_name').eq('id', user.id).maybeSingle()).data as Row | null
+  if (!profile || profile.account_type !== 'team' || profile.active === false) return { status: 'out' }
+  return { status: 'team', me: { id: profile.id, username: profile.username, display_name: profile.display_name, role: profile.team_role ?? 'researcher', must_change_password: profile.must_change_password === true } }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -86,8 +88,9 @@ export async function teamSignIn(rawUsername: string, password: string, keep: bo
   const { data, error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password })
   if (error || !data.user) return { error: GENERIC_ERROR, username }
 
-  const { data: profile } = await supabase.from('profiles').select('account_type').eq('id', data.user.id).maybeSingle()
-  if (!profile || profile.account_type !== 'team') {
+  let { data: profile } = (await supabase.from('profiles').select('account_type, active').eq('id', data.user.id).maybeSingle()) as { data: { account_type: string; active?: boolean } | null }
+  if (!profile) profile = (await supabase.from('profiles').select('account_type').eq('id', data.user.id).maybeSingle()).data // before migration 008 there is no "active" column
+  if (!profile || profile.account_type !== 'team' || profile.active === false) {
     await supabase.auth.signOut()
     return { error: GENERIC_ERROR, username }
   }
@@ -95,5 +98,6 @@ export async function teamSignIn(rawUsername: string, password: string, keep: bo
 }
 
 export async function teamSignOut() {
+  sessionStorage.removeItem('saire-start-done') // so the chosen start page applies at the next sign-in
   await supabase.auth.signOut()
 }

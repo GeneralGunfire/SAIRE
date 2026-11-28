@@ -7,6 +7,7 @@ import {
   PenLine,
   Search,
   Settings,
+  Users,
   type LucideIcon
 } from 'lucide-react'
 
@@ -34,6 +35,7 @@ export const teamNav: NavGroup[] = [
   {
     title: 'Workspace',
     items: [
+      { label: 'Team', href: '/team/people', icon: Users },
       { label: 'Work Sessions', href: '/team/work-sessions', icon: MonitorUp },
       { label: 'Settings', href: '/team/settings', icon: Settings }
     ]
@@ -42,12 +44,6 @@ export const teamNav: NavGroup[] = [
 
 /** Copy for top-level modules that are scaffolded but not built yet. */
 export const sections: Record<string, { title: string; description: string; will: string[]; icon: LucideIcon }> = {
-  repository: {
-    title: 'Research Repository',
-    description: 'A shared library of everything the team has gathered, across all investigations.',
-    will: ['Search sources and documents across projects', 'See where each item is used', 'Track provenance and reliability'],
-    icon: FolderSearch
-  },
   data: {
     title: 'Data & Statistics',
     description: 'Datasets and statistical material the team works with.',
@@ -68,40 +64,14 @@ export const sections: Record<string, { title: string; description: string; will
   }
 }
 
-/** The modules inside one investigation. */
-export const investigationModules: Record<string, { title: string; description: string; will: string[] }> = {
-  sources: {
-    title: 'Sources',
-    description: 'Source material collected for this investigation.',
-    will: ['Add documents, links and records', 'Note who or what each source is', 'Assess reliability']
-  },
-  evidence: {
-    title: 'Evidence',
-    description: 'Findings and the evidence that supports them.',
-    will: ['Record findings against sources', 'Extract key information', 'Show how strongly each claim is supported']
-  },
-  data: {
-    title: 'Data',
-    description: 'Datasets and statistics for this investigation.',
-    will: ['Attach datasets', 'Document methods and limits', 'Keep analysis alongside the data']
-  },
-  notes: {
-    title: 'Notes',
-    description: 'Working notes, questions, observations and contradictions.',
-    will: ['Write and organise notes', 'Flag open questions and contradictions', 'Link notes to sources and evidence']
-  },
-  writing: {
-    title: 'Writing',
-    description: 'Project-linked writing and article development.',
-    will: ['Draft from the investigation’s evidence', 'Keep drafts tied to this project', 'Hand off to the Article Studio']
-  }
-}
-
 export const investigationTabs = [
   { slug: '', label: 'Overview' },
+  { slug: 'questions', label: 'Questions' },
   { slug: 'sources', label: 'Sources' },
-  { slug: 'evidence', label: 'Evidence' },
+  { slug: 'evidence', label: 'Evidence & findings' },
   { slug: 'data', label: 'Data' },
-  { slug: 'notes', label: 'Notes' },
-  { slug: 'writing', label: 'Writing' }
+  { slug: 'notes', label: 'Notes & analysis' },
+  { slug: 'writing', label: 'Writing' },
+  { slug: 'team', label: 'Team' },
+  { slug: 'assistant', label: 'Claude' }
 ]

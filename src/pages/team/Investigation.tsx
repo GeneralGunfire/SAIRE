@@ -1,96 +1,81 @@
 import { Link, Outlet, useOutletContext, useParams } from 'react-router-dom'
 
+import { useAction, ErrorState, Notice, Select, useConfirm } from '@/components/research/ui'
 import { InvestigationTabs } from '@/components/team/investigation-tabs'
-import { Empty, ModulePlaceholder, Section, SetupNotice, StatusBadge } from '@/components/team/ui'
+import { SetupNotice } from '@/components/team/ui'
 import { Loading } from '@/components/ui/loading'
-import { investigationModules } from '@/lib/team/nav'
-import { countMembers, formatDate, getInvestigation, type Investigation } from '@/lib/team/queries'
+import { isSetupError } from '@/lib/research/db'
+import { countsFor, getInvestigation, updateInvestigation, type InvCounts } from '@/lib/research/investigations'
+import { INVESTIGATION_STATUSES, isClosed, normaliseStatus, statusLabel, type Investigation } from '@/lib/research/types'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
 
-import NotFound from '../NotFound'
+import NotFound from './../NotFound'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-type Ctx = { row: Investigation }
+export type InvCtx = { inv: Investigation; counts: InvCounts | null; reload: () => void; reloadCounts: () => void }
+export const useInv = () => useOutletContext<InvCtx>()
 
-/** Project frame: title, status and the module tabs. Access is enforced by row-level security. */
-export function InvestigationLayout() {
+/** The investigation's frame: title, status and the workspace tabs. Access is enforced by row-level security. */
+export default function InvestigationLayout() {
   const { id = '' } = useParams()
   const valid = UUID.test(id)
-  const { data, loading } = useAsync(() => (valid ? getInvestigation(id) : Promise.resolve(null)), [id, valid])
-  useTitle(data?.row ? `${data.row.title} — SAIRE Team` : 'Investigation — SAIRE Team')
+  const inv = useAsync(() => (valid ? getInvestigation(id) : Promise.resolve(null)), [id, valid])
+  const counts = useAsync(() => (valid ? countsFor(id) : Promise.resolve(null)), [id, valid])
+  const status = useAction()
+  const confirm = useConfirm()
+  useTitle(inv.data ? `${inv.data.title} — SAIRE Team` : 'Investigation — SAIRE Team')
 
   if (!valid) return <NotFound inApp />
-  if (loading && !data) return <Loading variant='detail' />
-  if (data?.setupNeeded) return <SetupNotice />
-  if (!data?.row) return <NotFound inApp /> // either it does not exist or this account cannot see it
+  if (isSetupError(inv.err)) return <SetupNotice />
+  if (inv.loading && !inv.data) return <Loading variant='detail' />
+  if (inv.error) return <ErrorState message='This investigation could not be loaded.' onRetry={inv.reload} />
+  if (!inv.data) return <NotFound inApp /> // it does not exist, or this account cannot see it
+
+  const row = inv.data
+  const s = normaliseStatus(row.status)
+
+  async function changeStatus(next: string) {
+    if (!next || next === s) return
+    if ((next === 'archived' || next === 'completed') && !(await confirm({
+      title: next === 'archived' ? 'Archive this investigation?' : 'Mark this investigation completed?',
+      body: next === 'archived' ? 'It moves to the Archived list. All its research, notes and Claude history are kept, and you can reopen it at any time.' : 'Completed means the work is finished. It does not mean every claim has been verified. It stays fully accessible.',
+      confirmLabel: next === 'archived' ? 'Archive' : 'Mark completed',
+    }))) return
+    await status.run(async () => {
+      await updateInvestigation(row.id, { status: next }, `Changed the status to ${statusLabel(next)}`)
+      inv.reload()
+    })
+  }
 
   return (
     <>
       <Link to='/team/investigations' className='text-muted-foreground hover:text-foreground text-sm'>
         ← Investigations
       </Link>
-      <div className='mt-4 flex flex-wrap items-start justify-between gap-4'>
-        <h1 className='max-w-2xl text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl'>{data.row.title}</h1>
-        <StatusBadge status={data.row.status} />
+      <div className='mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3'>
+        <div className='min-w-0'>
+          <h1 className='max-w-3xl text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl'>{row.title}</h1>
+          {row.research_question && <p className='text-muted-foreground mt-2 max-w-3xl'>{row.research_question}</p>}
+        </div>
+        <div className='w-44 shrink-0'>
+          <label className='text-muted-foreground text-[11px] font-medium tracking-[0.12em] uppercase' htmlFor='inv-status-select'>
+            Status
+          </label>
+          <Select id='inv-status-select' className='mt-1' value={s} onChange={changeStatus} options={INVESTIGATION_STATUSES} disabled={status.pending} />
+          {isClosed(s) && <p className='text-muted-foreground mt-1 text-[11px]'>Still open to read and edit.</p>}
+        </div>
       </div>
-      <InvestigationTabs id={id} />
-      <Outlet context={{ row: data.row } satisfies Ctx} />
-    </>
-  )
-}
-
-export function InvestigationOverview() {
-  const { row } = useOutletContext<Ctx>()
-  const { data: members } = useAsync(() => countMembers(row.id), [row.id])
-
-  return (
-    <>
-      <Section title='Summary'>
-        {row.summary ? (
-          <p className='max-w-2xl leading-relaxed'>{row.summary}</p>
-        ) : (
-          <Empty title='No summary yet.'>Add a short description of the question and why it matters.</Empty>
-        )}
-      </Section>
-
-      <Section title='Objectives'>
-        {row.objectives ? (
-          <p className='max-w-2xl leading-relaxed whitespace-pre-line'>{row.objectives}</p>
-        ) : (
-          <Empty title='No objectives set.'>Objectives describe what this investigation should establish.</Empty>
-        )}
-      </Section>
-
-      <Section title='Details'>
-        <dl className='grid max-w-xl grid-cols-[8rem_1fr] gap-y-3 text-sm'>
-          <dt className='text-muted-foreground'>Status</dt>
-          <dd className='capitalize'>{row.status}</dd>
-          <dt className='text-muted-foreground'>Team members</dt>
-          <dd>{members ?? '—'}</dd>
-          <dt className='text-muted-foreground'>Created</dt>
-          <dd>{formatDate(row.created_at)}</dd>
-          <dt className='text-muted-foreground'>Last updated</dt>
-          <dd>{formatDate(row.updated_at)}</dd>
-        </dl>
-      </Section>
-
-      <Section title='Progress and activity'>
-        <Empty title='Nothing to show yet.'>Progress and a history of changes will appear here as sources, evidence and notes are added.</Empty>
-      </Section>
-    </>
-  )
-}
-
-export function InvestigationModule() {
-  const { module: slug = '' } = useParams()
-  const mod = investigationModules[slug]
-  if (!mod) return <NotFound inApp />
-  return (
-    <>
-      <p className='text-muted-foreground mt-8 max-w-xl'>{mod.description}</p>
-      <ModulePlaceholder will={mod.will} />
+      {status.error && (
+        <div className='mt-3'>
+          <Notice>{status.error}</Notice>
+        </div>
+      )}
+      <InvestigationTabs id={row.id} counts={counts.data} />
+      <div className='mt-8'>
+        <Outlet context={{ inv: row, counts: counts.data, reload: inv.reload, reloadCounts: counts.reload } satisfies InvCtx} />
+      </div>
     </>
   )
 }

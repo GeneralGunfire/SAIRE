@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 
 import { AttentionList, ContinueArticle, HeatGrid, JumpTo, Last30, LatestActivity, Mod, Stat, StatusMix, WeeklyChart } from '@/components/team/dashboard/modules'
+import { ForYou } from '@/components/team/for-you'
 import { RefreshButton } from '@/components/team/refresh-button'
 import { SetupNotice } from '@/components/team/ui'
-import { WaveBand } from '@/components/ui/charts'
 import { Bar } from '@/components/ui/loading'
 import { useMe } from '@/lib/auth/auth'
+import { isClosed, normaliseStatus } from '@/lib/research/types'
 import { dayKey, getDashboardData, greeting, longDate, type DashboardData } from '@/lib/team/dashboard'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
@@ -22,12 +23,11 @@ export default function DashboardPage() {
     <div data-wide className='pb-4'>
       <header className='flex flex-wrap items-end justify-between gap-x-6 gap-y-4'>
         <div>
-          <p className='text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase'>{longDate()}</p>
           <h1 className='text-foreground mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl'>
             {greeting()}
             {name ? `, ${name}` : ''}.
           </h1>
-          <p className='text-muted-foreground mt-1 text-sm'>Examining the issues that shape South Africa.</p>
+          <p className='text-muted-foreground mt-1 text-sm'>{longDate()}. Examining the issues that shape South Africa.</p>
         </div>
         <div className='flex flex-wrap items-center gap-3'>
           <RefreshButton onRefresh={reload} busy={loading && !!data} />
@@ -47,9 +47,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className='mt-2 overflow-hidden' aria-hidden='true'>
-        <WaveBand drift tone='navy' />
-      </div>
+      <ForYou />
 
       {error || data?.failed ? (
         <div role='alert' className='text-destructive mt-8 flex flex-wrap items-center gap-4 text-sm'>
@@ -73,25 +71,25 @@ export default function DashboardPage() {
 
 function Content({ data }: { data: DashboardData }) {
   const inMine = data.investigations.filter(i => data.mine.has(i.id))
-  const open = inMine.filter(i => i.status !== 'archived' && i.status !== 'complete')
-  const lead = open[0] ?? data.investigations.find(i => i.status !== 'archived') ?? null
+  const open = inMine.filter(i => !isClosed(i.status))
+  const lead = open[0] ?? data.investigations.find(i => normaliseStatus(i.status) !== 'archived') ?? null
   const updated = data.investigations.filter(i => data.generatedAt - new Date(i.updated_at).getTime() < WEEK).length
   const total = data.investigations.length
-  const active = data.investigations.filter(i => i.status === 'active').length
+  const active = data.investigations.filter(i => ['active', 'researching', 'analysis', 'writing', 'review'].includes(normaliseStatus(i.status))).length
   const today = dayKey(data.generatedAt)
 
   return (
     <>
-      <dl className='border-border mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6'>
+      <dl className='bg-card mt-6 grid grid-cols-2 divide-x divide-y overflow-hidden rounded-2xl border sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0'>
         <Stat k='Investigations' value={total} to='/team/investigations' note={total ? `${active} active` : undefined} />
         <Stat k='Yours' value={open.length} to='/team/investigations' note='open, you belong to' />
-        <Stat k='Draft' value={data.investigations.filter(i => i.status === 'draft').length} to='/team/investigations?status=draft' note='not started yet' />
+        <Stat k='Proposed' value={data.investigations.filter(i => normaliseStatus(i.status) === 'proposed').length} to='/team/investigations?status=proposed' note='not started yet' />
         <Stat k='This week' value={data.calendar.thisWeek} note='recorded events' />
         <Stat k='Updated' value={updated} note='in the last 7 days' />
         <Stat k='To review' value={data.attention.length} warn note={data.attention.length ? 'missing the basics' : 'all clear'} />
       </dl>
 
-      <div className='mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-12'>
+      <div className='mt-8 grid gap-x-8 gap-y-8 lg:grid-cols-12'>
         {/* row 1: activity */}
         <Mod title='Activity, last 12 weeks' span='lg:col-span-6'>
           <WeeklyChart calendar={data.calendar} />
@@ -128,7 +126,7 @@ function Content({ data }: { data: DashboardData }) {
 
 function Skeleton() {
   return (
-    <div role='status' aria-busy='true' className='nf-fade mt-4'>
+    <div role='status' aria-busy='true' className='nf-fade mt-8'>
       <span className='sr-only'>Loading…</span>
       <div className='border-border grid grid-cols-2 gap-6 border-t pt-5 sm:grid-cols-3 lg:grid-cols-6'>
         {[0, 1, 2, 3, 4, 5].map(i => (

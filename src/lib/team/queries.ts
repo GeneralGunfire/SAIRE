@@ -5,19 +5,20 @@ export type Investigation = {
   title: string
   summary: string | null
   objectives: string | null
+  research_question?: string | null
   status: string
   created_at: string
   updated_at: string
 }
 
 // Postgres/PostgREST codes meaning "the table or schema does not exist / is not exposed yet".
-const SETUP_CODES = new Set(['42P01', '3F000', 'PGRST106', 'PGRST205', '42501'])
+const SETUP_CODES = new Set(['42P01', '3F000', 'PGRST106', 'PGRST205', '42501', '42703'])
 
 export const needsSetup = (error: { code?: string } | null) => !!error?.code && SETUP_CODES.has(error.code)
 
 const COLUMNS = 'id, title, summary, objectives, status, created_at, updated_at'
 
-export const STATUSES = ['draft', 'active', 'paused', 'complete', 'archived'] as const
+export const STATUSES = ['proposed', 'active', 'researching', 'analysis', 'writing', 'review', 'completed', 'archived'] as const
 
 export async function listInvestigations(opts: { status?: string; q?: string; limit?: number } = {}) {
   const supabase = createClient()

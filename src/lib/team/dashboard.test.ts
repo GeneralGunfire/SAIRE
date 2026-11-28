@@ -8,6 +8,7 @@ const inv = (id: string, over: Partial<Investigation> = {}): Investigation => ({
   title: `Investigation ${id}`,
   summary: 'x',
   objectives: 'y',
+  research_question: 'What happened?',
   status: 'active',
   created_at: '2026-11-01T08:00:00Z',
   updated_at: '2026-11-01T08:00:00Z',
@@ -94,17 +95,19 @@ describe('buildMix', () => {
 })
 
 describe('buildAttention', () => {
-  it('lists only open investigations the user belongs to that lack a summary or objectives', () => {
+  it('lists only open investigations the user belongs to that lack a research question or a description', () => {
     const rows = [
       inv('ok'),
       inv('nosummary', { summary: null }),
-      inv('none', { summary: null, objectives: null, status: 'draft' }),
-      inv('done', { summary: null, status: 'complete' }),
+      inv('none', { summary: null, research_question: null, status: 'proposed' }),
+      inv('done', { summary: null, status: 'completed' }),
+      inv('legacydone', { summary: null, status: 'complete' }),
       inv('notmine', { summary: null }),
     ]
-    const out = buildAttention(rows, new Set(['ok', 'nosummary', 'none', 'done']))
+    const out = buildAttention(rows, new Set(['ok', 'nosummary', 'none', 'done', 'legacydone']))
     expect(out.map(o => o.key)).toEqual(['inc-nosummary', 'inc-none'])
-    expect(out[1].reason).toContain('a summary or objectives')
+    expect(out[0].reason).toBe('Active, missing a description')
+    expect(out[1].reason).toContain('a research question and a description')
   })
 })
 

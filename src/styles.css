@@ -67,23 +67,23 @@
 }
 
 :root {
-  --background: #f5f2ec;
+  --background: #f1efe9;
   --foreground: #1f1e1c;
-  --card: #faf8f4;
+  --card: #ffffff;
   --card-foreground: #1f1e1c;
-  --popover: #faf8f4;
+  --popover: #ffffff;
   --popover-foreground: #1f1e1c;
   --primary: #2a2926;
   --primary-foreground: #f5f2ec;
-  --secondary: #dcd6ca;
+  --secondary: #e7e3d9;
   --secondary-foreground: #2a2926;
-  --muted: #e6e1d6;
+  --muted: #ece9e1;
   --muted-foreground: #6b675f;
   --accent: #e8e4da;
   --accent-foreground: #2a2926;
   --destructive: #dc2626;
-  --border: #d8d2c5;
-  --input: #d8d2c5;
+  --border: #e1ddd1;
+  --input: #d9d5c9;
   --ring: #a39d90;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -304,3 +304,89 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 @keyframes nf-fade { from { opacity: 0; } to { opacity: 1; } }
 .nf-fade { animation: nf-fade 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) { .nf-fade { animation: none; } }
+
+/* Settings > Appearance. Set as attributes on <html> by the signed-in workspace. */
+html[data-text-size='large'] { font-size: 112.5%; }
+html[data-text-size='larger'] { font-size: 125%; }
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---- Popups: a short fade and rise (none for reduced motion). Adapted from Forged. ---- */
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.ui-pop { animation: ui-pop .12s ease-out; }
+.ui-fade { animation: ui-fade .15s ease-out; }
+.ui-rise { animation: ui-rise .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ui-pop, .ui-fade, .ui-rise { animation: none; } }
+
+/* ---- Checkboxes and radio buttons: one custom look everywhere, still real inputs (keyboard, screen readers, forms). ---- */
+@layer base {
+  input[type='checkbox'], input[type='radio'] {
+    appearance: none; -webkit-appearance: none;
+    display: inline-grid; place-content: center; flex-shrink: 0;
+    width: 18px; height: 18px; margin: 0;
+    border: 1px solid var(--input); background: #fff; border-radius: 5px;
+    cursor: pointer; vertical-align: middle;
+    transition: background-color .12s, border-color .12s, transform .12s;
+  }
+  input[type='radio'] { border-radius: 999px; }
+  input[type='checkbox']:hover:not(:disabled), input[type='radio']:hover:not(:disabled) { border-color: var(--muted-foreground); }
+  input[type='checkbox']:active:not(:disabled), input[type='radio']:active:not(:disabled) { transform: scale(.92); }
+  input[type='checkbox']:checked, input[type='radio']:checked { background-color: var(--primary); border-color: var(--primary); }
+  input[type='checkbox']::after {
+    content: ''; width: 11px; height: 11px; background: var(--primary-foreground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    transform: scale(.4); opacity: 0; transition: transform .12s, opacity .12s;
+  }
+  input[type='checkbox']:checked::after { transform: scale(1); opacity: 1; }
+  input[type='radio']::after { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--primary-foreground); transform: scale(.4); opacity: 0; transition: transform .12s, opacity .12s; }
+  input[type='radio']:checked::after { transform: scale(1); opacity: 1; }
+  input[type='checkbox']:focus-visible, input[type='radio']:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  input[type='checkbox']:disabled, input[type='radio']:disabled { opacity: .5; cursor: not-allowed; }
+  input[type='checkbox'].sr-only, input[type='radio'].sr-only { position: absolute; width: 1px; height: 1px; }
+}
+
+/* Slim scrollbar for the dark sidebar */
+.dark-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+.dark-scroll::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.18); }
+.dark-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.32); }
+
+/* ---- Workspace polish: lists read as cards, calmer headings ---- */
+@layer components {
+  main ul.divide-y.border-y {
+    background: #fffdfa; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(31, 30, 28, 0.04);
+  }
+  main ul.divide-y.border-y > li { padding-left: 1rem; padding-right: 1rem; transition: background-color .12s; }
+  main ul.divide-y.border-y > li:hover { background: rgba(232, 228, 218, 0.4); }
+  main h1 { letter-spacing: -0.03em; }
+  main [role='tablist'] { scrollbar-width: none; }
+  main [role='tab'][aria-selected='true'] { color: var(--foreground); }
+}
+
+/* ---- Motion and finish (Emil Kowalski / impeccable / UI UX Pro Max rules) ---- */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); accent-color: #2a2926; caret-color: #2563eb; }
+::selection { background: #dbeafe; color: #1e3a8a; }
+/* popups come from their trigger: a small scale and fade, never from nothing; exits are quicker than entrances */
+@keyframes ui-pop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+.ui-pop { animation: ui-pop .16s var(--ease-out); transform-origin: top center; }
+@keyframes ui-modal { from { opacity: 0; transform: scale(0.96) translateY(6px); } to { opacity: 1; transform: none; } }
+.ui-modal { animation: ui-modal .22s var(--ease-out); }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ui-rise { animation: ui-rise .2s var(--ease-out); }
+button, [role='button'], a[href], [role='tab'], [role='option'] { transition-timing-function: var(--ease-out); }
+button:active:not(:disabled), a.btn:active { transform: scale(0.97); }
+button:disabled { cursor: not-allowed; }
+button:not(:disabled), [role='tab'], [role='option'], summary, label[for], select { cursor: pointer; }
+table, .tabular, [data-numeric] { font-variant-numeric: tabular-nums; }
+main p, main li { text-wrap: pretty; }
+main h1, main h2, main h3 { text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .ui-modal { animation: none; } button:active:not(:disabled) { transform: none; } }

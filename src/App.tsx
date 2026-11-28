@@ -21,12 +21,29 @@ const TeamLogin = lazy(() => import('./pages/Auth').then(m => ({ default: m.Team
 const Dashboard = lazy(() => import('./pages/team/Dashboard'))
 const Investigations = lazy(() => import('./pages/team/Investigations'))
 const InvestigationNew = lazy(() => import('./pages/team/InvestigationNew'))
-const Investigation = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationLayout })))
-const Overview = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationOverview })))
-const Module = lazy(() => import('./pages/team/Investigation').then(m => ({ default: m.InvestigationModule })))
+const Investigation = lazy(() => import('./pages/team/Investigation'))
+const Overview = lazy(() => import('./pages/team/investigation/Overview'))
+const Questions = lazy(() => import('./pages/team/investigation/Questions'))
+const InvSources = lazy(() => import('./pages/team/investigation/Sources'))
+const Evidence = lazy(() => import('./pages/team/investigation/Evidence'))
+const InvData = lazy(() => import('./pages/team/investigation/Data'))
+const Notes = lazy(() => import('./pages/team/investigation/Notes'))
+const Writing = lazy(() => import('./pages/team/investigation/Writing'))
+const TeamTab = lazy(() => import('./pages/team/investigation/TeamTab'))
+const AssistantTab = lazy(() => import('./pages/team/investigation/AssistantTab'))
+const Repository = lazy(() => import('./pages/team/Repository'))
+const SourcePage = lazy(() => import('./pages/team/Source'))
+const DataStatistics = lazy(() => import('./pages/team/DataStatistics'))
+const DatasetPage = lazy(() => import('./pages/team/Dataset'))
+const AnalysisPage = lazy(() => import('./pages/team/AnalysisPage'))
+const Analysis = lazy(() => import('./pages/team/Analysis'))
+const NoteEditor = lazy(() => import('./pages/team/NoteEditor'))
+const Studio = lazy(() => import('./pages/team/Studio'))
+const ArticleEditor = lazy(() => import('./pages/team/ArticleEditor'))
+const People = lazy(() => import('./pages/team/People'))
 const WorkSessions = lazy(() => import('./pages/team/WorkSessions'))
 const WorkSession = lazy(() => import('./pages/team/WorkSession'))
-const Settings = lazy(() => import('./pages/team/Misc').then(m => ({ default: m.SettingsPage })))
+const Settings = lazy(() => import('./pages/team/Settings'))
 const Section = lazy(() => import('./pages/team/Misc').then(m => ({ default: m.SectionPage })))
 
 /** Each page starts at the top, like a normal page load. */
@@ -70,8 +87,26 @@ export default function App() {
           <Route path='investigations/new' element={<InvestigationNew />} />
           <Route path='investigations/:id' element={<Investigation />}>
             <Route index element={<Overview />} />
-            <Route path=':module' element={<Module />} />
+            <Route path='questions' element={<Questions />} />
+            <Route path='sources' element={<InvSources />} />
+            <Route path='evidence' element={<Evidence />} />
+            <Route path='data' element={<InvData />} />
+            <Route path='notes' element={<Notes />} />
+            <Route path='writing' element={<Writing />} />
+            <Route path='team' element={<TeamTab />} />
+            <Route path='assistant' element={<AssistantTab />} />
+            <Route path='*' element={<NotFound inApp />} />
           </Route>
+          <Route path='repository' element={<Repository />} />
+          <Route path='repository/:id' element={<SourcePage />} />
+          <Route path='people' element={<People />} />
+          <Route path='studio' element={<Studio />} />
+          <Route path='studio/:id' element={<ArticleEditor />} />
+          <Route path='analysis' element={<Analysis />} />
+          <Route path='analysis/:id' element={<NoteEditor />} />
+          <Route path='data' element={<DataStatistics />} />
+          <Route path='data/analyses/:id' element={<AnalysisPage />} />
+          <Route path='data/:id' element={<DatasetPage />} />
           <Route path='work-sessions' element={<WorkSessions />} />
           <Route path='work-sessions/:id' element={<WorkSession />} />
           <Route path='settings' element={<Settings />} />

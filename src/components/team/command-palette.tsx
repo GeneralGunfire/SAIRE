@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useNavigate } from 'react-router-dom'
-import { CornerDownLeft, Plus, Search, type LucideIcon } from 'lucide-react'
+import { CornerDownLeft, FileUp, NotebookPen, PenLine, Plus, Search, type LucideIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { listInvestigations } from '@/lib/team/queries'
 import { teamNav } from '@/lib/team/nav'
+import { listArticles } from '@/lib/articles/api'
+import { listDatasets } from '@/lib/data/api'
+import { listNotes } from '@/lib/notes/api'
+import { listSources } from '@/lib/research/sources'
 
 type Item = { id: string; label: string; hint: string; href: string; icon: LucideIcon | null }
 
 const PAGES: Item[] = [
+  { id: 'new-note', label: 'New note', hint: 'Action', href: '/team/analysis/new', icon: NotebookPen },
+  { id: 'new-article', label: 'New article', hint: 'Action', href: '/team/studio/new', icon: PenLine },
+  { id: 'import', label: 'Import data', hint: 'Action', href: '/team/data', icon: FileUp },
   { id: 'new', label: 'New investigation', hint: 'Action', href: '/team/investigations/new', icon: Plus },
   ...teamNav.flatMap(g => g.items.map(i => ({ id: i.href, label: i.label, hint: g.title, href: i.href, icon: i.icon }))),
 ]
@@ -21,6 +28,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const [investigations, setInvestigations] = useState<Item[]>([])
+  const [found, setFound] = useState<Item[]>([])
 
   // Load investigations each time the palette opens, so new ones appear without a reload.
   useEffect(() => {
@@ -37,11 +45,27 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
   }, [open])
 
+  // Search the work itself (notes, articles, datasets, sources) once two letters are typed.
+  useEffect(() => {
+    const q = query.trim()
+    if (!open || q.length < 2) { setFound([]); return }
+    let live = true
+    const t = setTimeout(() => {
+      void Promise.all([
+        listNotes({ q }).then(r => r.slice(0, 4).map(n => ({ id: `n${n.id}`, label: n.title || n.body.slice(0, 60) || 'Untitled note', hint: 'Note', href: `/team/analysis/${n.id}`, icon: null }))).catch(() => []),
+        listArticles({ q }).then(r => r.slice(0, 4).map(a => ({ id: `a${a.id}`, label: a.title || 'Untitled article', hint: 'Article', href: `/team/studio/${a.id}`, icon: null }))).catch(() => []),
+        listDatasets({ q, archived: false }).then(r => r.slice(0, 4).map(d => ({ id: `d${d.id}`, label: d.title, hint: 'Dataset', href: `/team/data/${d.id}`, icon: null }))).catch(() => []),
+        listSources({ q }).then(r => r.slice(0, 4).map(x => ({ id: `s${x.id}`, label: x.title, hint: 'Source', href: `/team/repository/${x.id}`, icon: null }))).catch(() => []),
+      ]).then(g => live && setFound(g.flat() as Item[]))
+    }, 220)
+    return () => { live = false; clearTimeout(t) }
+  }, [query, open])
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     const all = [...PAGES, ...investigations]
-    return (q ? all.filter(i => i.label.toLowerCase().includes(q)) : all).slice(0, 12)
-  }, [query, investigations])
+    return [...(q ? all.filter(i => i.label.toLowerCase().includes(q)) : all), ...found].slice(0, 14)
+  }, [query, investigations, found])
 
   if (!open) return null
 
@@ -89,7 +113,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-expanded='true'
             aria-controls='palette-list'
             aria-activedescendant={results[cursor] ? `palette-${cursor}` : undefined}
-            placeholder='Search pages and investigations'
+            placeholder='Search pages, notes, articles, data and sources'
             className='h-12 w-full bg-transparent text-sm outline-none'
           />
           <kbd className='text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-[10px]'>Esc</kbd>

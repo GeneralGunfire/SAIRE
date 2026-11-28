@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleCheck, Plus } from 'lucide-react'
 
 import { InlineLoading } from '@/components/ui/loading'
 import { relativeTime, shortDay, type ActivityItem, type AttentionItem, type Calendar, type Mix } from '@/lib/team/dashboard'
+import { INVESTIGATION_STATUSES, normaliseStatus } from '@/lib/research/types'
 import type { Investigation } from '@/lib/team/queries'
 import { cn } from '@/lib/utils'
 
@@ -49,25 +50,25 @@ export function Stat({ k, value, note, warn, to }: { k: string; value: number; n
   const body = (
     <>
       <dt className='text-muted-foreground text-[11px] font-medium tracking-[0.12em] uppercase'>{k}</dt>
-      <dd className={cn('mt-1 text-3xl font-semibold tracking-tight tabular-nums', warn && value > 0 && 'text-amber-600')}>{n}</dd>
+      <dd className={cn('mt-1 text-3xl font-semibold tracking-tight tabular-nums', warn && value > 0 && 'text-blue-600')}>{n}</dd>
       {note ? <p className='text-muted-foreground mt-0.5 truncate text-xs'>{note}</p> : null}
     </>
   )
   return to ? (
-    <Link to={to} className='block rounded-md transition-opacity hover:opacity-80'>
+    <Link to={to} className='hover:bg-muted/40 block p-4 transition-colors'>
       {body}
     </Link>
   ) : (
-    <div>{body}</div>
+    <div className='p-4'>{body}</div>
   )
 }
 
 /** A labelled module: a thin divider above, no box. */
 export function Mod({ title, link, to, span, children }: { title: string; link?: string; to?: string; span: string; children: ReactNode }) {
   return (
-    <section className={cn('border-border min-w-0 border-t pt-4', span)}>
-      <div className='mb-3 flex items-baseline justify-between gap-3'>
-        <h2 className='text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase'>{title}</h2>
+    <section className={cn('border-border min-w-0 border-t pt-5', span)}>
+      <div className='mb-4 flex items-baseline justify-between gap-3'>
+        <h2 className='text-sm font-semibold'>{title}</h2>
         {link && to ? (
           <Link to={to} className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px] transition-colors'>
             {link}
@@ -161,18 +162,21 @@ export function HeatGrid({ calendar, today }: { calendar: Calendar; today: strin
 }
 
 const STATUS_TONE: Record<string, string> = {
+  proposed: 'bg-muted-foreground/60',
   active: 'bg-primary',
-  draft: 'bg-muted-foreground/60',
-  paused: 'bg-[#a39d90]',
-  complete: 'bg-amber-600',
+  researching: 'bg-primary/80',
+  analysis: 'bg-primary/60',
+  writing: 'bg-[#a39d90]',
+  review: 'bg-blue-600',
+  completed: 'bg-[#cfc9bb]',
   archived: 'bg-border',
 }
-const STATUS_LABEL: Record<string, string> = { active: 'Active', draft: 'Draft', paused: 'Paused', complete: 'Complete', archived: 'Archived' }
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(INVESTIGATION_STATUSES.map(s => [s.value, s.label]))
 
 /** Investigations by status: one segmented bar and a legend with counts. */
 export function StatusMix({ investigations }: { investigations: Investigation[] }) {
   const groups = Object.keys(STATUS_LABEL)
-    .map(s => [s, investigations.filter(i => i.status === s).length] as const)
+    .map(s => [s, investigations.filter(i => normaliseStatus(i.status) === s).length] as const)
     .filter(([, n]) => n > 0)
   if (groups.length === 0) return <p className='text-muted-foreground text-xs'>No investigations yet.</p>
   return (
@@ -199,7 +203,7 @@ export function StatusMix({ investigations }: { investigations: Investigation[] 
 
 /* ---------- latest activity ---------- */
 
-const TYPE_TONE: Record<string, string> = { Created: 'bg-primary', Updated: 'bg-muted-foreground/60', Member: 'bg-amber-600' }
+const TYPE_TONE: Record<string, string> = { Created: 'bg-primary', Updated: 'bg-muted-foreground/60', Member: 'bg-blue-600' }
 
 export function LatestActivity({ items, now }: { items: ActivityItem[]; now: number }) {
   if (items.length === 0) return <p className='text-muted-foreground text-xs'>Nothing has been recorded yet.</p>
@@ -267,14 +271,14 @@ export function Last30({ mix }: { mix: Mix }) {
 
 /** Open investigations missing the basics. A calm "all clear" when there are none. */
 export function AttentionList({ items }: { items: AttentionItem[] }) {
-  if (items.length === 0) return <Quiet icon={<CircleCheck className='size-4' />} title='All clear' note='Open investigations without a summary or objectives show here.' />
+  if (items.length === 0) return <Quiet icon={<CircleCheck className='size-4' />} title='All clear' note='Open investigations without a research question or a description show here.' />
   return (
     <ul className='divide-border divide-y'>
       {items.slice(0, 4).map(a => (
         <li key={a.key}>
           <Link to={a.href} className='group block py-2.5 first:pt-0'>
             <p className='text-foreground text-[13px] leading-snug font-medium group-hover:underline'>{a.title}</p>
-            <p className='mt-0.5 text-[11px] text-amber-700'>{a.reason}</p>
+            <p className='mt-0.5 text-[11px] text-blue-700'>{a.reason}</p>
           </Link>
         </li>
       ))}
@@ -300,7 +304,7 @@ export function ContinueArticle({ inv, members, now }: { inv: Investigation | nu
     <Link to={`/team/investigations/${inv.id}`} className='group grid gap-4 sm:grid-cols-[1fr_9rem]'>
       <article className='min-w-0'>
         <p className='text-muted-foreground text-[11px]'>
-          {STATUS_LABEL[inv.status] ?? inv.status} · updated {relativeTime(inv.updated_at, now)} · {members} member{members === 1 ? '' : 's'}
+          {STATUS_LABEL[normaliseStatus(inv.status)] ?? inv.status} · updated {relativeTime(inv.updated_at, now)} · {members} member{members === 1 ? '' : 's'}
         </p>
         <h3 className='text-foreground mt-1 text-base font-semibold tracking-tight group-hover:underline'>{inv.title}</h3>
         <p className='text-muted-foreground mt-1.5 line-clamp-3 max-w-prose text-[13px] leading-5'>{inv.summary ?? 'No summary yet. Open it to add one.'}</p>

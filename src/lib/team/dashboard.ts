@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase'
+import { isClosed, statusLabel } from '@/lib/research/types'
 import { needsSetup, type Investigation } from '@/lib/team/queries'
 
 export type MemberRow = { investigation_id: string; user_id: string; role: string; added_at: string }
@@ -52,7 +53,7 @@ export type DashboardData = {
   attention: AttentionItem[]
 }
 
-const INV_COLUMNS = 'id, title, summary, objectives, status, created_at, updated_at'
+const INV_COLUMNS = 'id, title, summary, objectives, research_question, status, created_at, updated_at'
 const MINUTE = 60_000
 const DAY = 86_400_000
 const TZ = 'Africa/Johannesburg'
@@ -167,16 +168,16 @@ export function buildMix(events: ActivityItem[], now = Date.now()): Mix {
   return { types: tally(e => e.label), people: tally(e => e.actor ?? 'Not recorded'), recent: recent.length }
 }
 
-/** Investigations the user belongs to that are still open but missing the basics. */
+/** Investigations the user belongs to that are still open but missing the basics: a research question or a description. */
 export function buildAttention(investigations: Investigation[], mine: Set<string>): AttentionItem[] {
   const out: AttentionItem[] = []
-  for (const i of investigations.filter(i => mine.has(i.id) && (i.status === 'draft' || i.status === 'active'))) {
-    const missing = [!i.summary && 'a summary', !i.objectives && 'objectives'].filter(Boolean)
+  for (const i of investigations.filter(i => mine.has(i.id) && !isClosed(i.status))) {
+    const missing = [!i.research_question && 'a research question', !i.summary && 'a description'].filter(Boolean)
     if (missing.length === 0) continue
     out.push({
       key: `inc-${i.id}`,
       title: i.title,
-      reason: `${i.status === 'draft' ? 'Draft' : 'Active'}, no ${missing.join(' or ')}`,
+      reason: `${statusLabel(i.status)}, missing ${missing.join(' and ')}`,
       href: `/team/investigations/${i.id}`,
       action: 'Open investigation',
     })

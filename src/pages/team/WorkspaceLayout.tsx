@@ -1,42 +1,28 @@
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 
 import { Outlet, useLocation } from 'react-router-dom'
 
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ConfirmProvider, TeamProvider } from '@/components/research/ui'
+import { ChangePasswordGate } from '@/components/team/change-password'
 import { CommandPalette } from '@/components/team/command-palette'
+import { PageBanner } from '@/components/team/page-banner'
 import { WorkspaceNav } from '@/components/team/workspace-nav'
+import { ToastProvider } from '@/components/ui/toast'
 import { RouteLoading } from '@/components/ui/loading'
 import { LiveOverlay } from '@/components/work-sessions/live-overlay'
 import { SessionBar } from '@/components/work-sessions/session-bar'
 import { RequireTeam, useMe } from '@/lib/auth/auth'
+import { SettingsProvider, StartPageRedirect } from '@/lib/team/settings'
 import { ActiveSessionProvider } from '@/lib/work-sessions/active'
-import { cn } from '@/lib/utils'
-
-const RAIL = 'saire_nav_collapsed'
 
 function Frame() {
   const me = useMe()
   const { pathname } = useLocation()
   const name = me.display_name ?? me.username ?? 'Team member'
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(RAIL) === '1'
-    } catch {
-      return false
-    }
-  })
   const [searching, setSearching] = useState(false)
-
-  const toggle = useCallback(() => {
-    setCollapsed(c => {
-      try {
-        localStorage.setItem(RAIL, c ? '0' : '1')
-      } catch {
-        /* storage blocked */
-      }
-      return !c
-    })
-  }, [])
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => { mainRef.current?.scrollTo(0, 0) }, [pathname]) // the panel scrolls, not the window
 
   // Ctrl+K / ⌘K opens search from anywhere in the workspace.
   useEffect(() => {
@@ -50,14 +36,19 @@ function Frame() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  if (me.must_change_password) return <ChangePasswordGate />
+
   return (
-    <div className={cn('bg-background text-foreground min-h-dvh transition-[grid-template-columns] duration-200 lg:grid', collapsed ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]')}>
-      <WorkspaceNav name={name} collapsed={collapsed} onToggle={toggle} onSearch={() => setSearching(true)} />
-      <main className='min-w-0'>
+    <div className='text-foreground min-h-dvh bg-background lg:h-dvh lg:overflow-hidden lg:p-8' style={{ backgroundImage: 'radial-gradient(70rem 40rem at 90% -10%, rgba(96,129,200,0.38), transparent 60%), radial-gradient(60rem 36rem at -10% 110%, rgba(120,150,190,0.35), transparent 60%), linear-gradient(135deg, #d5dae3 0%, #c6cddb 50%, #b9c3d4 100%)', backgroundAttachment: 'fixed' }}>
+    <div className='bg-[#fbfaf7] lg:flex lg:h-full lg:overflow-hidden lg:rounded-3xl lg:ring-1 lg:ring-black/5 lg:shadow-[0_2px_4px_rgba(31,30,28,0.04),0_24px_60px_-24px_rgba(31,30,28,0.25)]'>
+      <WorkspaceNav name={name} onSearch={() => setSearching(true)} />
+      <main ref={mainRef} className='min-w-0 flex-1 lg:h-full lg:overflow-y-auto lg:p-4'>
         <SessionBar />
-        <div className='px-5 py-8 sm:px-8 lg:px-12 lg:py-12'>
+        {me.role === 'viewer' && <p role='status' className='bg-secondary border-b px-5 py-2 text-center text-sm sm:px-8'>You have read-only access: you can look at everything, but not add or change anything.</p>}
+        <div className='px-5 py-6 sm:px-8 lg:px-4 lg:py-0'>
           {/* Pages that mark their root with data-wide (the dashboard) get a wider measure. */}
-          <div className='mx-auto max-w-5xl has-[[data-wide]]:max-w-7xl'>
+          <div className='mx-auto max-w-6xl has-[[data-wide]]:max-w-7xl'>
+            <PageBanner />
             <ErrorBoundary resetKey={pathname}>
               <Suspense fallback={<RouteLoading />}>
                 <Outlet />
@@ -66,8 +57,10 @@ function Frame() {
           </div>
         </div>
       </main>
+      <StartPageRedirect />
       <CommandPalette open={searching} onClose={() => setSearching(false)} />
       <LiveOverlay />
+    </div>
     </div>
   )
 }
@@ -76,9 +69,17 @@ function Frame() {
 export default function WorkspaceLayout() {
   return (
     <RequireTeam>
-      <ActiveSessionProvider>
-        <Frame />
-      </ActiveSessionProvider>
+      <TeamProvider>
+        <ToastProvider>
+        <ConfirmProvider>
+          <SettingsProvider>
+            <ActiveSessionProvider>
+              <Frame />
+            </ActiveSessionProvider>
+          </SettingsProvider>
+        </ConfirmProvider>
+        </ToastProvider>
+      </TeamProvider>
     </RequireTeam>
   )
 }
