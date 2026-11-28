@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 
 import { btn, btnGhost, Chip, Field, input, Notice, Select, useAction } from '@/components/research/ui'
-import { ACCENT_KEYS, ACCENTS, LOOK_KEYS, LOOKS, useAppearance } from '@/lib/team/appearance'
+import { ACCENT_KEYS, ACCENTS, accentColor, LOOK_KEYS, LOOKS, swatch, swatchText, useAppearance } from '@/lib/team/appearance'
 import { AvatarEditor } from '@/components/ui/avatar-editor'
 import { useToast } from '@/components/ui/toast'
 import { ChangePasswordForm } from '@/components/team/change-password'
@@ -97,7 +97,7 @@ export default function Settings() {
           </label>
         </Block>
 
-        <Block id='s-colours' title='Colours' hint='Choose the page colour and accent. Only colours change: typefaces and text in articles are never affected. Kept on this device.'>
+        <Block id='s-colours' title='Colours' hint='The same backgrounds as the reader site, plus an accent colour. Only colours change: typefaces and text in articles are never affected. Kept on this device.'>
           <ColoursAndLayout />
         </Block>
 
@@ -177,31 +177,26 @@ function ColoursAndLayout() {
   return (
     <div className='space-y-6'>
       <div>
-        <p className='mb-2 text-sm font-medium'>Look</p>
-        <div role='radiogroup' aria-label='Look' className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-          {LOOK_KEYS.map(k => {
-            const l = LOOKS[k]
-            return (
-              <button key={k} type='button' role='radio' aria-checked={a.look === k} onClick={() => a.set({ look: k })} className={`rounded-xl border bg-white p-2 text-left transition-colors ${ring(a.look === k)}`}>
-                <span className='block h-14 rounded-lg border p-2' style={{ background: l.page }}>
-                  <span className='block h-2 w-1/2 rounded-full bg-black/15' /><span className='mt-1.5 block h-2 w-3/4 rounded-full bg-black/10' />
-                </span>
-                <span className='mt-2 block text-sm font-medium'>{l.label}</span>
-                <span className='text-muted-foreground block text-xs'>{l.hint}</span>
-              </button>
-            )
-          })}
+        <p className='mb-2 text-sm font-medium'>Background</p>
+        <div role='radiogroup' aria-label='Background' className='grid grid-cols-3 gap-2.5 sm:grid-cols-6'>
+          {LOOK_KEYS.map(k => (
+            <button key={k} type='button' role='radio' aria-checked={a.look === k} title={LOOKS[k].hint} onClick={() => a.set({ look: k })} className={`flex flex-col items-center gap-1.5 rounded-lg border bg-white p-2 text-xs font-medium transition-colors ${ring(a.look === k)}`}>
+              <span className='grid h-9 w-full place-items-center rounded-md border text-sm font-semibold' style={{ background: swatch(k), color: swatchText(k), borderColor: 'rgba(128,128,128,.35)' }}>Aa</span>
+              {LOOKS[k].label}
+            </button>
+          ))}
         </div>
+        <p className='text-muted-foreground mt-2 text-xs'>{LOOKS[a.look].hint}.</p>
       </div>
       <div>
-        <p className='mb-2 text-sm font-medium'>Accent colour</p>
+        <p className='mb-1 text-sm font-medium'>Accent colour</p>
         <p className='text-muted-foreground mb-2 text-xs'>Used for buttons and the selected item in the sidebar.</p>
         <div role='radiogroup' aria-label='Accent colour' className='flex flex-wrap gap-2'>
           {ACCENT_KEYS.map(k => {
-            const c = ACCENTS[k].color ?? LOOKS[a.look].primary
+            const c = accentColor(k, a.look) ?? LOOKS[a.look].tokens?.primary ?? '#2a2926'
             return (
               <button key={k} type='button' role='radio' aria-checked={a.accent === k} onClick={() => a.set({ accent: k })} className={`inline-flex items-center gap-2 rounded-full border bg-white py-1.5 pr-3.5 pl-2 text-sm ${ring(a.accent === k)}`}>
-                <span aria-hidden='true' className='size-5 rounded-full' style={{ background: c }} />{ACCENTS[k].label}
+                <span aria-hidden='true' className='size-5 rounded-full border border-black/10' style={{ background: c }} />{ACCENTS[k].label}
               </button>
             )
           })}

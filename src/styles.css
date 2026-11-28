@@ -503,3 +503,16 @@ button, [role='button'], summary, label[for] { -webkit-tap-highlight-color: tran
 /* Native drop-down lists on the reader site take the reader's own colours, so every option is readable on every background. */
 .reader select { background-color: var(--r-bg); color: var(--r-fg); color-scheme: inherit; }
 .reader select option, .reader select optgroup { background-color: var(--r-bg); color: var(--r-fg); }
+
+/* Dark and Night workspace backgrounds: the few colours written directly into components follow the theme too. */
+html[data-ws-dark] .bg-white { background-color: var(--card); }
+html[data-ws-dark] .text-blue-700, html[data-ws-dark] .text-blue-800, html[data-ws-dark] .text-blue-900, html[data-ws-dark] .text-blue-600 { color: #93c5fd; }
+html[data-ws-dark] .bg-blue-50 { background-color: rgba(96, 165, 250, 0.14); }
+html[data-ws-dark] .bg-blue-200 { background-color: rgba(96, 165, 250, 0.35); }
+html[data-ws-dark] .bg-red-50 { background-color: rgba(248, 113, 113, 0.14); }
+html[data-ws-dark] .text-red-900, html[data-ws-dark] .text-red-600 { color: #fca5a5; }
+html[data-ws-dark] .text-\[\#2a2926\] { color: var(--foreground); }
+html[data-ws-dark] [class*='accent-\['] { accent-color: var(--primary); }
+html[data-ws-dark] [aria-label='SAIRE home'] img { filter: invert(1) brightness(1.15); }
+html[data-ws-dark] ::selection { background: rgba(122, 167, 255, 0.35); color: inherit; }
+html[data-ws-dark] .border-black\/10 { border-color: rgba(255, 255, 255, 0.14); }

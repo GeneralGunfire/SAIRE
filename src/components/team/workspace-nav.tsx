@@ -130,7 +130,7 @@ export function WorkspaceNav({ name, onSearch }: { name: string; onSearch: () =>
     <>
       <aside className='hidden w-64 shrink-0 flex-col justify-between border-r p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh'>
         <div className='flex min-h-0 flex-col gap-6'>
-          <Link to='/team' aria-label='SAIRE team dashboard' className='block px-3 pt-2'>
+          <Link to='/' aria-label='SAIRE home' className='block px-3 pt-2'>
             <Logo className='h-5' />
           </Link>
           <div className='-mr-2 min-h-0 overflow-y-auto pr-2'>
@@ -144,7 +144,7 @@ export function WorkspaceNav({ name, onSearch }: { name: string; onSearch: () =>
       </aside>
 
       <header className='bg-card sticky top-0 z-40 flex h-14 items-center justify-between border-b px-4 lg:hidden'>
-        <Link to='/team' aria-label='SAIRE team dashboard'>
+        <Link to='/' aria-label='SAIRE home'>
           <Logo className='h-5' />
         </Link>
         <div className='flex items-center gap-2'>

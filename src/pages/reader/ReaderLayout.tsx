@@ -58,9 +58,9 @@ function Shell() {
       <a href='#main' className='r-skip'>Skip to the content</a>
       <header className='border-r-line bg-r-bg/90 r-noprint sticky top-0 z-40 border-b backdrop-blur-md'>
         <div className='mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8'>
-          <Link to='/read' aria-label='SAIRE, reader home' className='shrink-0'><Logo tone={dark ? 'light' : 'dark'} className='h-6' priority /></Link>
-          <nav aria-label='Reader' className='ml-4 hidden items-center md:flex'>
-            {NAV.map(n => <NavLink key={n.to} to={n.to} className={link}>{n.label}</NavLink>)}
+          <Link to='/' aria-label='SAIRE home' className='shrink-0'><Logo tone={dark ? 'light' : 'dark'} className='h-6' priority /></Link>
+          <nav aria-label='Reader' className='ml-4 hidden items-center lg:flex'>
+            {[{ to: '/read', label: 'Home' }, ...NAV].map(n => <NavLink key={n.to} to={n.to} end={n.to === '/read'} className={link}>{n.label}</NavLink>)}
           </nav>
           <div className='ml-auto flex items-center gap-1.5'>
             <Link to='/read/search' aria-label='Search' className='hover:bg-r-surface grid size-10 place-items-center rounded-lg'><Search className='size-[1.15rem]' aria-hidden='true' /></Link>
@@ -80,11 +80,11 @@ function Shell() {
             {viewer
               ? <Link to='/read/account' aria-label='Your account' className='bg-r-fg text-r-bg grid size-9 place-items-center overflow-hidden rounded-full text-sm font-semibold'>{mine ? <img src={mine} alt='' className='size-9 object-cover' /> : initial}</Link>
               : <Link to='/login' className='border-r-line hover:bg-r-surface hidden h-10 items-center rounded-lg border px-4 text-sm font-medium sm:inline-flex'>Sign in</Link>}
-            <button type='button' aria-expanded={menu} aria-controls='r-menu' aria-label='Menu' onClick={() => setMenu(v => !v)} className='hover:bg-r-surface grid size-10 place-items-center rounded-lg md:hidden'>{menu ? <X className='size-5' /> : <Menu className='size-5' />}</button>
+            <button type='button' aria-expanded={menu} aria-controls='r-menu' aria-label='Menu' onClick={() => setMenu(v => !v)} className='hover:bg-r-surface grid size-10 place-items-center rounded-lg lg:hidden'>{menu ? <X className='size-5' /> : <Menu className='size-5' />}</button>
           </div>
         </div>
         {menu && (
-          <nav id='r-menu' aria-label='Menu' className='border-r-line bg-r-bg border-t px-4 pb-5 md:hidden'>
+          <nav id='r-menu' aria-label='Menu' className='border-r-line bg-r-bg border-t px-4 pb-5 lg:hidden'>
             <ul className='divide-r-line divide-y'>
               {[{ to: '/read', label: 'Home' }, ...NAV, { to: '/read/library', label: 'Library' }, { to: viewer ? '/read/account' : '/login', label: viewer ? 'Account' : 'Sign in' }].map(n => <li key={n.to}><NavLink to={n.to} end={n.to === '/read'} className='block py-3.5 text-lg font-medium'>{n.label}</NavLink></li>)}
             </ul>
