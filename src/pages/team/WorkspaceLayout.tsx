@@ -6,7 +6,9 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { CommandPalette } from '@/components/team/command-palette'
 import { WorkspaceNav } from '@/components/team/workspace-nav'
 import { RouteLoading } from '@/components/ui/loading'
+import { SessionBar } from '@/components/work-sessions/session-bar'
 import { RequireTeam, useMe } from '@/lib/auth/auth'
+import { ActiveSessionProvider } from '@/lib/work-sessions/active'
 import { cn } from '@/lib/utils'
 
 const RAIL = 'saire_nav_collapsed'
@@ -51,6 +53,7 @@ function Frame() {
     <div className={cn('bg-background text-foreground min-h-dvh transition-[grid-template-columns] duration-200 lg:grid', collapsed ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]')}>
       <WorkspaceNav name={name} collapsed={collapsed} onToggle={toggle} onSearch={() => setSearching(true)} />
       <main className='min-w-0'>
+        <SessionBar />
         <div className='px-5 py-8 sm:px-8 lg:px-12 lg:py-12'>
           {/* Pages that mark their root with data-wide (the dashboard) get a wider measure. */}
           <div className='mx-auto max-w-5xl has-[[data-wide]]:max-w-7xl'>
@@ -71,7 +74,9 @@ function Frame() {
 export default function WorkspaceLayout() {
   return (
     <RequireTeam>
-      <Frame />
+      <ActiveSessionProvider>
+        <Frame />
+      </ActiveSessionProvider>
     </RequireTeam>
   )
 }

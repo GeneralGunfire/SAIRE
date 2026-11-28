@@ -41,6 +41,12 @@ export type Snapshot = {
   remote: MediaStream | null
   /** True while I am sharing my screen. */
   sharing: boolean
+  /** My own shared screen, for an optional preview. */
+  local: MediaStream | null
+  /** 'monitor' | 'window' | 'browser' as reported by the browser, when known. */
+  localSurface: string | null
+  /** The pointer and drawing channels are open. */
+  dataOpen: boolean
   /** Set when the session channel itself cannot be opened. */
   error: string | null
 }
@@ -71,6 +77,9 @@ export class PeerLink {
   private local: MediaStream | null = null
   private sender: RTCRtpSender | null = null
   private stopped = false
+  private ptrCh: RTCDataChannel | null = null
+  private inkCh: RTCDataChannel | null = null
+  private onData: (from: string, msg: unknown) => void = () => undefined
   private timers = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(
@@ -228,8 +237,28 @@ export class PeerLink {
   }
 
   private openPc(inst: string) {
-    const pc = new RTCPeerConnection({ iceServers: this.servers, bundlePolicy: 'max-bundle' })
+    // iceCandidatePoolSize gathers candidates before they are needed.
+    const pc = new RTCPeerConnection({ iceServers: this.servers, bundlePolicy: 'max-bundle', iceCandidatePoolSize: 4 })
     this.pc = pc
+
+    // Two data channels, agreed in advance (negotiated), so the connection is established the moment both people
+    // are in the room, long before anyone shares. Sharing then only adds a video track to a warm link.
+    // 'ptr' is lossy and unordered (cursor positions); 'ink' is reliable (drawings, settings).
+    const fromId = () => this.other?.id ?? ''
+    const wire = (ch: RTCDataChannel) => {
+      ch.onopen = ch.onclose = () => this.pc === pc && this.emit()
+      ch.onmessage = e => {
+        if (this.pc !== pc || typeof e.data !== 'string' || e.data.length > 20_000) return
+        try {
+          this.onData(fromId(), JSON.parse(e.data))
+        } catch {
+          /* not ours */
+        }
+      }
+      return ch
+    }
+    this.ptrCh = wire(pc.createDataChannel('ptr', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }))
+    this.inkCh = wire(pc.createDataChannel('ink', { negotiated: true, id: 1 }))
     this.makingOffer = false
     this.ignoreOffer = false
     this.ice = 'none'
@@ -279,9 +308,26 @@ export class PeerLink {
       this.pc.close()
     }
     this.pc = null
+    this.ptrCh = this.inkCh = null
     this.sender = null
     this.remote = null
     this.ice = 'none'
+  }
+
+  /** Receives pointer and drawing messages from the other person. */
+  setDataHandler(fn: (from: string, msg: unknown) => void) {
+    this.onData = fn
+  }
+
+  /** Sends a small JSON message to the other person. `lossy` is for things that go stale (cursor positions). */
+  sendData(msg: unknown, lossy: boolean) {
+    const ch = lossy ? this.ptrCh : this.inkCh
+    if (ch?.readyState !== 'open') return
+    try {
+      ch.send(JSON.stringify(msg))
+    } catch {
+      /* channel closing */
+    }
   }
 
   /** The other person reloaded: their old connection is gone, so start a new one. */
@@ -363,6 +409,9 @@ export class PeerLink {
       peer,
       remote: this.remote,
       sharing: this.local !== null,
+      local: this.local,
+      localSurface: this.local?.getVideoTracks()[0]?.getSettings().displaySurface ?? null,
+      dataOpen: this.inkCh?.readyState === 'open',
       error: this.error,
     })
   }

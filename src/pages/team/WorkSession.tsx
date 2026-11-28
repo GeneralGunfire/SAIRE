@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 
 import { Link, useParams } from 'react-router-dom'
 
 import { InlineLoading } from '@/components/ui/loading'
+import { AnnotationLayer } from '@/components/work-sessions/annotation-layer'
+import { AnnotationToolbar, TOOLS } from '@/components/work-sessions/annotation-toolbar'
 import { InvitePanel } from '@/components/work-sessions/invite-panel'
 import { useMe } from '@/lib/auth/auth'
 import { useAsync } from '@/lib/use-async'
 import { useTitle } from '@/lib/use-title'
 import { cn } from '@/lib/utils'
+import { useActiveSession } from '@/lib/work-sessions/active'
 import { endSession, getSession, type WorkSession } from '@/lib/work-sessions/api'
+import type { Tool } from '@/lib/work-sessions/ink'
 import { STATUS_LABEL } from '@/lib/work-sessions/link-status'
-import { PeerLink, type ShareResult, type Snapshot } from '@/lib/work-sessions/peer'
+import type { ShareResult, Snapshot } from '@/lib/work-sessions/peer'
 
 const primary =
   'bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium transition-colors disabled:opacity-50'
@@ -35,8 +39,9 @@ function StatusPill({ status }: { status: Snapshot['status'] }) {
 
 function Room({ session, reload }: { session: WorkSession; reload: () => void }) {
   const me = useMe()
+  const { snap, board, join, leave, share: startShare, stopSharing } = useActiveSession()
   const isOwner = session.owner_id === me.id
-  const [snap, setSnap] = useState<Snapshot>({ status: 'joining', peer: null, remote: null, sharing: false, error: null })
+
   const [shareError, setShareError] = useState<string | null>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [ending, setEnding] = useState(false)
@@ -44,38 +49,44 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
   const [showInvite, setShowInvite] = useState(false)
   const [size, setSize] = useState<string | null>(null)
   const [full, setFull] = useState(false)
-  const link = useRef<PeerLink | null>(null)
-  const video = useRef<HTMLVideoElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
+  const [tool, setTool] = useState<Tool>('point')
+  const [keep, setKeep] = useState(false)
+  const [preview, setPreview] = useState(true)
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
+  const [, rerender] = useReducer((n: number) => n + 1, 0)
 
-  const name = me.display_name ?? me.username ?? 'Team member'
   useTitle(snap.sharing ? '● Sharing your screen · SAIRE' : `${session.title} · SAIRE`)
 
+  // Join (or re-attach to) this session. Leaving the page does NOT end the connection; Leave and End do.
   useEffect(() => {
-    const l = new PeerLink(session.id, { id: me.id, name }, setSnap)
-    link.current = l
-    l.start()
-    return () => {
-      l.stop()
-      link.current = null
-    }
-  }, [session.id, me.id, name])
+    join({ id: session.id, title: session.title })
+  }, [join, session.id, session.title])
 
-  // The video element shows the other person's screen.
-  const showing = !!snap.peer?.sharing && !!snap.remote
+  useEffect(() => board?.subscribe(rerender), [board])
+
+  // Sharing your own tab would mirror the picture back into itself, so start with the preview off in that case.
   useEffect(() => {
-    const v = video.current
-    if (!v) return
-    v.srcObject = showing ? snap.remote : null
-    if (showing) void v.play().catch(() => undefined)
+    if (snap.sharing) setPreview(snap.localSurface !== 'browser')
+  }, [snap.sharing, snap.localSurface])
+
+  const theirs = !!snap.peer?.sharing && !!snap.remote
+  const mine = snap.sharing && preview && !!snap.local
+  const source = mine ? snap.local : theirs ? snap.remote : null
+  const showing = source !== null
+
+  useEffect(() => {
+    if (!videoEl) return
+    videoEl.srcObject = source
+    if (source) void videoEl.play().catch(() => undefined)
     else setSize(null)
-  }, [showing, snap.remote])
+  }, [videoEl, source])
 
   useEffect(() => {
-    const onFs = () => setFull(document.fullscreenElement === stage.current)
+    const onFs = () => setFull(document.fullscreenElement === stageEl)
     document.addEventListener('fullscreenchange', onFs)
     return () => document.removeEventListener('fullscreenchange', onFs)
-  }, [])
+  }, [stageEl])
 
   // Notice when the owner ends the session.
   useEffect(() => {
@@ -83,18 +94,39 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
     return () => clearInterval(t)
   }, [reload])
 
+  // Keyboard: V P H A R O pick a tool, Esc goes back to Point, Ctrl+Z undoes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        board?.undo()
+        return e.preventDefault()
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Escape') return setTool('point')
+      const hit = TOOLS.find(t => t.key.toLowerCase() === e.key.toLowerCase())
+      if (hit && board?.canDraw() !== false) setTool(hit.tool)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [board])
+
   const share = useCallback(async () => {
     setShareError(null)
-    const r = await link.current?.shareScreen()
+    const r = await startShare()
     if (r && !r.ok) setShareError(SHARE_ERRORS[r.reason])
-  }, [])
+  }, [startShare])
 
   async function end() {
     setEnding(true)
     setEndError(null)
-    link.current?.stopSharing()
+    stopSharing()
     const r = await endSession(session.id)
-    if (r.ok) return reload()
+    if (r.ok) {
+      leave()
+      return reload()
+    }
     setEnding(false)
     setConfirmEnd(false)
     setEndError(r.error)
@@ -102,12 +134,15 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
 
   const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
-    else void stage.current?.requestFullscreen?.()
+    else void stageEl?.requestFullscreen?.()
   }
 
   const peerName = snap.peer?.name ?? 'The other person'
   const hasPeer = snap.peer !== null
   const dim = snap.status === 'reconnecting' || snap.status === 'peer-away'
+  const canDraw = board?.canDraw() ?? false
+  // If drawing gets switched off while a drawing tool is selected, fall back to Point.
+  const activeTool: Tool = canDraw ? tool : 'point'
 
   return (
     <div data-wide>
@@ -117,16 +152,21 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
             <span aria-hidden className='size-2.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none' />
             You are sharing your screen{hasPeer ? ` with ${peerName}` : ''}
           </p>
-          <button type='button' className='bg-primary text-primary-foreground hover:bg-primary/85 h-8 rounded-lg px-3 text-sm font-medium' onClick={() => link.current?.stopSharing()}>
-            Stop sharing
-          </button>
+          <div className='flex items-center gap-2'>
+            <button type='button' className='hover:bg-amber-100 h-8 rounded-lg border border-amber-500 px-3 text-sm' onClick={() => setPreview(p => !p)} aria-pressed={preview}>
+              {preview ? 'Hide preview' : 'Show preview'}
+            </button>
+            <button type='button' className='bg-primary text-primary-foreground hover:bg-primary/85 h-8 rounded-lg px-3 text-sm font-medium' onClick={stopSharing}>
+              Stop sharing
+            </button>
+          </div>
         </div>
       )}
 
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div className='min-w-0'>
           <Link to='/team/work-sessions' className='text-muted-foreground hover:text-foreground text-sm'>
-            ← Work Sessions
+            ← All sessions
           </Link>
           <h1 className='mt-1 truncate text-2xl font-bold tracking-[-0.02em]'>{session.title}</h1>
         </div>
@@ -140,6 +180,11 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           {!snap.sharing && hasPeer && !snap.peer?.sharing && (
             <button type='button' className={primary} onClick={() => void share()}>
               Share screen
+            </button>
+          )}
+          {!isOwner && (
+            <button type='button' className={quiet} onClick={() => { leave(); window.history.back() }}>
+              Leave
             </button>
           )}
           {isOwner &&
@@ -166,6 +211,9 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           {shareError ?? endError ?? snap.error}
         </p>
       )}
+      {snap.sharing && snap.localSurface === 'browser' && (
+        <p className='text-muted-foreground mt-3 text-sm'>You are sharing a browser tab. The preview starts hidden so it does not mirror itself. You can still draw on what they see by turning the preview on.</p>
+      )}
 
       {isOwner && showInvite && (
         <div className='mt-4 max-w-xl'>
@@ -174,21 +222,37 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
       )}
 
       <div
-        ref={stage}
+        ref={setStageEl}
         className={cn('bg-muted relative mt-4 flex items-center justify-center overflow-hidden rounded-xl border', full ? 'h-dvh rounded-none' : 'h-[calc(100dvh-13rem)] min-h-[22rem]')}
       >
         <video
-          ref={video}
+          ref={setVideoEl}
           autoPlay
           playsInline
           muted
-          aria-label={`${peerName}'s shared screen`}
+          aria-label={mine ? 'Preview of your shared screen' : `${peerName}'s shared screen`}
           onResize={e => setSize(`${e.currentTarget.videoWidth}×${e.currentTarget.videoHeight}`)}
           className={cn('size-full object-contain transition-opacity', showing ? (dim ? 'opacity-40' : 'opacity-100') : 'hidden')}
         />
 
+        {showing && board && <AnnotationLayer board={board} video={videoEl} tool={activeTool} keep={keep} />}
+
+        {showing && board && (
+          <AnnotationToolbar
+            tool={activeTool}
+            onTool={setTool}
+            keep={keep}
+            onKeep={setKeep}
+            onUndo={() => board.undo()}
+            onClear={() => board.clearMine()}
+            canDraw={canDraw}
+            allow={board.allow}
+            onAllow={snap.sharing ? a => board.setAllow(a) : undefined}
+          />
+        )}
+
         {showing && (
-          <div className='absolute right-3 bottom-3 flex items-center gap-2'>
+          <div className='absolute top-3 right-3 flex items-center gap-2'>
             {size && <span className='bg-background/90 text-muted-foreground rounded-md border px-2 py-1 text-xs'>{size}</span>}
             <button type='button' className={cn(quiet, 'bg-background/90')} onClick={toggleFull}>
               {full ? 'Exit full screen' : 'Full screen'}
@@ -196,8 +260,12 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
           </div>
         )}
 
+        {showing && !canDraw && !snap.sharing && (
+          <p className='bg-background/90 text-muted-foreground absolute top-3 left-3 rounded-md border px-2 py-1 text-xs'>{peerName} has turned drawing off. You can still point.</p>
+        )}
+
         {showing && dim && (
-          <p role='status' className='bg-background absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border px-4 py-2 text-sm'>
+          <p role='status' className='bg-background absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border px-4 py-2 text-sm'>
             {snap.status === 'peer-away' ? `${peerName} has left the page. Waiting for them to come back.` : 'Connection lost. Reconnecting automatically…'}
           </p>
         )}
@@ -210,7 +278,7 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
               <>
                 <p className='font-medium'>Your screen is being shared</p>
                 <p className='text-muted-foreground mt-1 text-sm'>
-                  {hasPeer ? `${peerName} can see it.` : 'Waiting for someone to join.'} It is not shown here, to avoid a mirror effect. Use the bar above to stop.
+                  {hasPeer ? `${peerName} can see it.` : 'Waiting for someone to join.'} The preview is hidden. Turn it on above to see what they see and to draw on it.
                 </p>
               </>
             ) : !hasPeer ? (
@@ -245,7 +313,13 @@ function Room({ session, reload }: { session: WorkSession; reload: () => void })
 export default function WorkSessionPage() {
   const { id = '' } = useParams()
   const session = useAsync(() => getSession(id), [id])
+  const { leave, session: active } = useActiveSession()
   useTitle('Work Session · SAIRE')
+
+  const ended = session.data?.ok && session.data.value?.status === 'completed'
+  useEffect(() => {
+    if (ended && active?.id === id) leave()
+  }, [ended, active?.id, id, leave])
 
   if (session.loading && !session.data) return <InlineLoading label='Opening session' />
   const data = session.data
@@ -271,7 +345,7 @@ export default function WorkSessionPage() {
     return (
       <div>
         <Link to='/team/work-sessions' className='text-muted-foreground hover:text-foreground text-sm'>
-          ← Work Sessions
+          ← All sessions
         </Link>
         <h1 className='mt-1 text-2xl font-bold tracking-[-0.02em]'>{data.value.title}</h1>
         <p className='text-muted-foreground mt-4 text-sm'>This session has ended. Notes and captures will appear here once they are built.</p>
